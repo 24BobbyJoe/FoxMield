@@ -5,11 +5,13 @@
 @using FoxMield.Components.Services
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Security.Claims
+@using System.Text.Json
 
 @inject DeckService DeckService
 @inject ScryfallService ScryfallService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
+@inject IHttpClientFactory HttpClientFactory
 
 <PageTitle>Create Deck | FoxMield</PageTitle>
 
@@ -73,6 +75,23 @@
 
             </div>
 
+            @if (!string.IsNullOrWhiteSpace(searchErrorMessage))
+            {
+                <p class="search-error">@searchErrorMessage</p>
+            }
+
+            @if(searchSuggestions.Count > 0)
+            {
+                <div class="search-suggestions">
+                    @foreach(string suggestion in searchSuggestions)
+                    {
+                        <button class="search-suggestion" @onclick="() => SelectCard(suggestion)" disabled@isSearching>
+                            @suggestion
+                        </button>
+                    }
+                </div>
+            }
+
             @if (isSearching)
             {
                 <p>Searching...</p>
@@ -116,11 +135,11 @@
                                 : card.ColorIdentity)
                         </p>
 
-                        <button @onclick='() => AddCard(card, "Commander")'>
+                        <button @onclick='() => AddCard(card, "Commander")' disabled="@(!CanBeCommander(card))">
                             Add as Commander
                         </button>
 
-                        <button @onclick='() => AddCard(card, "Main Deck")'>
+                        <button @onclick='() => AddCard(card, "Main Deck")' disabled="@(!card.Legality || !HasValidColorIdentity(card))">
                             Add to Main Deck
                         </button>
 
@@ -208,6 +227,12 @@
     
     private bool showAllPrintings;
 
+    private List<string> searchSuggestions = new();
+
+    private string searchErrorMessage = "";
+
+    private readonly Dictionary<string, Card> addedCards = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly string[] sections =
     {
         "Commander",
@@ -241,21 +266,61 @@
             return;
         }
 
-        errorMessage = "";
+        searchErrorMessage = "";
         isSearching = true;
         searchResults.Clear();
+        searchSuggestions.Clear();
 
         try
         {
+            using var client = HttpClientFactory.CreateClient();
+
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("FoxMield/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+
+            string url = $"https://api.scryfall.com/cards/autocomplete?q={Uri.EscapeDataString(searchName.Trim())}";
+
+            string json = await client.GetStringAsync(url);
+
+            using var document = JsonDocument.Parse(json);
+
+            searchSuggestions = document.RootElement.GetProperty("data").EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x != "").ToList();
+
+            if(searchSuggestions.Count == 0)
+            {
+                searchErrorMessage = "No matching cards found.";
+            }
+        }
+        catch (Exception)
+        {
+            searchErrorMessage = "Unable to sarch for cards.";
+        }
+        finally
+        {
+            isSearching = false;
+        }
+    }
+
+    private async Task SelectCard(string cardname)
+    {
+        searchName = cardname;
+        searchSuggestions.Clear();
+        searchResults.Clear();
+        errorMessage = "";
+        isSearching = true;
+
+        try
+        {
+            searchResults = await ScryfallService.GetCardsByNames(new List<string> { cardname });
             searchResults =
                 await ScryfallService.SearchSelectableCardsAsync(
                     searchName,
                     showAllPrintings
                 );
 
-            if (searchResults.Count == 0)
+            if(searchResults.Count == 0)
             {
-                errorMessage = "No matching cards found.";
+                errorMessage = "Unable to find the selected card.";
             }
         }
         catch (Exception)
@@ -272,6 +337,11 @@
     {
         errorMessage = "";
 
+        if(!card.Legality)
+        {
+            errorMessage = $"{card.Name} is not legal in Commander.";
+            return;
+        }
         DeckEntry? existingEntry = deck.Cards
             .FirstOrDefault(entry =>
                 entry.Section == sectionName &&
@@ -286,9 +356,23 @@
                 )
             );
 
-        if (existingEntry != null)
+        if(sectionName == "Commander" && !CanBeCommander(card))
         {
-            if (sectionName != "Commander")
+            errorMessage = $"{card.Name} cannot be your commander.";
+            return;
+        }
+
+        if(sectionName == "Main Deck" && !HasValidColorIdentity(card))
+        {
+            errorMessage = $"{card.Name} is outside your commander's color identity.";
+            return;
+        }
+
+        DeckEntry? existingEntry = deck.Cards.FirstOrDefault(c => c.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase) && c.Section == sectionName);
+
+        if(existingEntry != null)
+        {
+            if(sectionName != "Commander")
             {
                 existingEntry.Quantity++;
             }
@@ -296,6 +380,8 @@
             return;
         }
 
+        addedCards[card.Name] = card;
+        deck.Cards.Add(new DeckEntry{
         deck.Cards.Add(new DeckEntry
         {
             CardId = card.Id == Guid.Empty
@@ -400,5 +486,34 @@
         {
             isSaving = false;
         }
+    }
+
+    private bool CanBeCommander(Card card)
+    {
+        if (!card.Legality)
+            return false;
+
+        string frontType = card.TypeLine.Split("//")[0].Split('_')[0];
+
+        bool isLegendary = frontType.Contains("Legendary");
+        bool isCreature = frontType.Contains("Creature");
+
+        bool hasCommanderAbility = card.OracleText?.Contains("can be your commander", StringComparison.OrdinalIgnoreCase) == true;
+
+        bool isbackground = isLegendary && card.TypeLine.Contains("Background");
+
+        return (isLegendary && isCreature) || hasCommanderAbility || isbackground;
+    }
+
+    private bool HasValidColorIdentity(Card card)
+    {
+        var commanders = deck.Cards.Where(c => c.Section == "Commander").ToList();
+
+        if (commanders.Count == 0)
+            return true;
+
+            var allowedColors = commanders.SelectMany(c => addedCards[c.Name].ColorIdentity).ToHashSet();
+
+            return card.ColorIdentity.All(color => allowedColors.Contains(color));
     }
 }
