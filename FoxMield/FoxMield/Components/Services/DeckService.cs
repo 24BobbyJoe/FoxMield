@@ -21,7 +21,9 @@ namespace FoxMield.Components.Services
                 .ToListAsync();
         }
 
-        public async Task<Deck?> GetDeckAsync(Guid id, string userId)
+        public async Task<Deck?> GetDeckAsync(
+            Guid id,
+            string userId)
         {
             return await _database.Decks
                 .Find(d => d.Id == id && d.UserId == userId)
@@ -39,13 +41,33 @@ namespace FoxMield.Components.Services
                     "Please enter a name for your deck.");
             }
 
-            if (string.IsNullOrWhiteSpace(userId))
+            ValidateUser(userId);
+
+            List<DeckEntry> cards =
+                DeckTextParser.Parse(deckText);
+
+            return await CreateDeckAsync(
+                name,
+                cards,
+                userId
+            );
+        }
+
+        public async Task<Deck> CreateDeckAsync(
+            string name,
+            List<DeckEntry> cards,
+            string userId)
+        {
+            ValidateUser(userId);
+
+            if (string.IsNullOrWhiteSpace(name))
             {
-                throw new UnauthorizedAccessException(
-                    "You must be logged in to import a deck.");
+                throw new ArgumentException(
+                    "Please enter a name for your deck.");
             }
 
-            List<DeckEntry> cards = DeckTextParser.Parse(deckText);
+            List<DeckEntry> cleanedCards =
+                NormalizeCards(cards);
 
             Deck deck = new Deck
             {
@@ -53,7 +75,7 @@ namespace FoxMield.Components.Services
                 UserId = userId,
                 Name = name.Trim(),
                 ImportedAt = DateTimeOffset.UtcNow,
-                Cards = cards
+                Cards = cleanedCards
             };
 
             await _database.Decks.InsertOneAsync(deck);
@@ -61,22 +83,93 @@ namespace FoxMield.Components.Services
             return deck;
         }
 
+        public async Task<bool> UpdateDeckAsync(
+            Deck deck,
+            string userId)
+        {
+            ArgumentNullException.ThrowIfNull(deck);
+
+            ValidateUser(userId);
+
+            if (string.IsNullOrWhiteSpace(deck.Name))
+            {
+                throw new ArgumentException(
+                    "Please enter a name for your deck.");
+            }
+
+            List<DeckEntry> cleanedCards =
+                NormalizeCards(deck.Cards);
+
+            var filter = Builders<Deck>.Filter.And(
+                Builders<Deck>.Filter.Eq(d => d.Id, deck.Id),
+                Builders<Deck>.Filter.Eq(d => d.UserId, userId)
+            );
+
+            var update = Builders<Deck>.Update
+                .Set(d => d.Name, deck.Name.Trim())
+                .Set(d => d.Cards, cleanedCards);
+
+            var result = await _database.Decks
+                .UpdateOneAsync(filter, update);
+
+            return result.MatchedCount == 1;
+        }
+
         public async Task<bool> SaveDeckChangesAsync(
             Guid deckId,
             string userId,
             List<DeckEntry> updatedCards)
         {
+            ValidateUser(userId);
+
+            List<DeckEntry> cleanedCards =
+                NormalizeCards(updatedCards);
+
+            var filter = Builders<Deck>.Filter.And(
+                Builders<Deck>.Filter.Eq(d => d.Id, deckId),
+                Builders<Deck>.Filter.Eq(d => d.UserId, userId)
+            );
+
+            var update = Builders<Deck>.Update
+                .Set(d => d.Cards, cleanedCards);
+
+            var result = await _database.Decks
+                .UpdateOneAsync(filter, update);
+
+            return result.MatchedCount == 1;
+        }
+
+        private static void ValidateUser(string userId)
+        {
             if (string.IsNullOrWhiteSpace(userId))
             {
                 throw new UnauthorizedAccessException(
-                    "You must be logged in to edit a deck.");
+                    "You must be logged in to manage decks.");
+            }
+        }
+
+        private static string GetCardIdentity(DeckEntry card)
+        {
+            if (card.CardId.HasValue &&
+                card.CardId.Value != Guid.Empty)
+            {
+                return $"id:{card.CardId.Value}";
             }
 
-            if (updatedCards == null)
+            if (!string.IsNullOrWhiteSpace(card.SetCode) &&
+                !string.IsNullOrWhiteSpace(card.CollectorNumber))
             {
-                throw new ArgumentException(
-                    "Deck card data cannot be null.");
+                return $"printing:{card.SetCode.Trim().ToUpperInvariant()}:" +
+                       card.CollectorNumber.Trim().ToUpperInvariant();
             }
+
+            return $"name:{card.Name.Trim().ToUpperInvariant()}";
+        }
+
+        private static List<DeckEntry> NormalizeCards(
+            List<DeckEntry> cards)
+        {
+            ArgumentNullException.ThrowIfNull(cards);
 
             string[] allowedSections =
             {
@@ -87,7 +180,7 @@ namespace FoxMield.Components.Services
                 "Companion"
             };
 
-            foreach (DeckEntry card in updatedCards)
+            foreach (DeckEntry card in cards)
             {
                 if (string.IsNullOrWhiteSpace(card.Name))
                 {
@@ -115,9 +208,42 @@ namespace FoxMield.Components.Services
                 }
             }
 
-            int commanderCount = updatedCards
-                .Where(c => c.Section == "Commander")
-                .Sum(c => c.Quantity);
+            List<DeckEntry> cleanedCards = cards
+                .GroupBy(card => (
+                    Identity: GetCardIdentity(card),
+                    Section: card.Section
+                ))
+                .Select(group =>
+                {
+                    DeckEntry first = group.First();
+
+                    return new DeckEntry
+                    {
+                        CardId = first.CardId,
+                        OracleId = first.OracleId,
+                        Name = first.Name.Trim(),
+                        SetCode = first.SetCode?.Trim() ?? "",
+                        CollectorNumber =
+                            first.CollectorNumber?.Trim() ?? "",
+                        Quantity = group.Sum(card => card.Quantity),
+                        Section = group.Key.Section
+                    };
+                })
+                .ToList();
+
+            foreach (DeckEntry commander in cleanedCards
+                .Where(card => card.Section == "Commander"))
+            {
+                if (commander.Quantity != 1)
+                {
+                    throw new ArgumentException(
+                        "Each commander must have exactly one copy.");
+                }
+            }
+
+            int commanderCount = cleanedCards
+                .Where(card => card.Section == "Commander")
+                .Sum(card => card.Quantity);
 
             if (commanderCount > 2)
             {
@@ -125,30 +251,23 @@ namespace FoxMield.Components.Services
                     "A deck cannot have more than two commanders.");
             }
 
-            List<DeckEntry> cleanedCards = updatedCards
-                .GroupBy(
-                    c => (Name: c.Name.Trim().ToUpperInvariant(),
-                          c.Section))
-                .Select(group => new DeckEntry
-                {
-                    Name = group.First().Name.Trim(),
-                    Quantity = group.Sum(c => c.Quantity),
-                    Section = group.Key.Section
-                })
-                .ToList();
+            return cleanedCards;
+        }
+        public async Task<bool> DeleteDeckAsync(
+            Guid deckId,
+            string userId)
+        {
+            ValidateUser(userId);
 
             var filter = Builders<Deck>.Filter.And(
                 Builders<Deck>.Filter.Eq(d => d.Id, deckId),
                 Builders<Deck>.Filter.Eq(d => d.UserId, userId)
             );
 
-            var update = Builders<Deck>.Update
-                .Set(d => d.Cards, cleanedCards);
-
             var result = await _database.Decks
-                .UpdateOneAsync(filter, update);
+                .DeleteOneAsync(filter);
 
-            return result.MatchedCount == 1;
+            return result.DeletedCount == 1;
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿@page "/card/{Name}"
+﻿@page "/card/{*Name}"
+@page "/card/id/{CardId:guid}"
 @page "/card-preview"
 @rendermode InteractiveServer
 
@@ -6,11 +7,17 @@
 @using FoxMield.Components.Models
 @using FoxMield.Components.Services
 @inject CardService CardService
-@inject ScryfallService ScryfallService
+@inject ILogger<CardInfo> Logger
 
 <PageTitle>@(card?.Name ?? "Card Info")</PageTitle>
 
-@if (card == null)
+@if (isLoading)
+{
+    <div class="not-found">
+        <h1>Loading Card...</h1>
+    </div>
+}
+else if (card == null)
 {
     <div class="not-found">
         <h1>Card Not Found</h1>
@@ -27,7 +34,7 @@ else
             @if (ArtworkUrl != null)
             {
                 <img src="@ArtworkUrl"
-                     alt="Artwork for @card.Name"
+                     alt="Artwork for @DisplayName"
                      class="card-artwork" />
             }
             else
@@ -52,25 +59,86 @@ else
                 }
             </div>
 
+            @if (card.HasMultipleFaces)
+            {
+                <div class="face-controls">
+
+                    <span class="face-control-label">
+                        @GetFaceControlLabel()
+                    </span>
+
+                    <div class="face-buttons">
+                        @for (int i = 0; i < card.Faces.Count; i++)
+                        {
+                            int index = i;
+
+                            <button class="face-button @(selectedFaceIndex == index ? "active" : "")"
+                                    @onclick="() => SelectFace(index)">
+                                @card.Faces[index].Name
+                            </button>
+                        }
+                    </div>
+
+                    @if (card.IsDoubleFaced)
+                    {
+                        <button class="flip-card-button"
+                                @onclick="NextFace">
+                            Flip Card
+                        </button>
+                    }
+                    else if (card.IsFlip)
+                    {
+                        <button class="flip-card-button"
+                                @onclick="NextFace">
+                            Rotate Card
+                        </button>
+                    }
+
+                    <span class="face-counter">
+                        Face @(selectedFaceIndex + 1) of @card.Faces.Count
+                    </span>
+
+                </div>
+            }
+
         </div>
 
         <div class="card-details">
 
-            <h1>@card.Name</h1>
+            <h1>@DisplayName</h1>
+
+            @if (card.Layout != "normal")
+            {
+                <div class="layout-badge">
+                    @GetLayoutName()
+                </div>
+            }
+
+            @if (card.HasMultipleFaces)
+            {
+                <p class="complete-card-name">
+                    @card.Name
+                </p>
+            }
 
             <div class="card-stats">
+
+                <div class="stat wide-stat">
+                    <span class="stat-label">Card Type</span>
+                    <span>@DisplayTypeLine</span>
+                </div>
 
                 <div class="stat">
                     <span class="stat-label">Mana Cost</span>
 
                     <div class="mana-symbols">
-                        @if (GetManaSymbols(card.ManaCost).Length == 0)
+                        @if (GetManaSymbols(DisplayManaCost).Length == 0)
                         {
                             <span>None</span>
                         }
                         else
                         {
-                            @foreach (var symbol in GetManaSymbols(card.ManaCost))
+                            @foreach (var symbol in GetManaSymbols(DisplayManaCost))
                             {
                                 <span class="mana-symbol @GetManaClass(symbol)"
                                       title="@GetManaLabel(symbol)">
@@ -88,7 +156,7 @@ else
 
                 <div class="stat">
                     <span class="stat-label">Colors</span>
-                    <span>@FormatColors(card.Color)</span>
+                    <span>@FormatColors(DisplayColor)</span>
                 </div>
 
                 <div class="stat">
@@ -101,30 +169,97 @@ else
                     <span class="rarity">@card.Rarity</span>
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(card.Power) ||
-                     !string.IsNullOrWhiteSpace(card.Toughness))
+                @if (!string.IsNullOrWhiteSpace(card.SetName))
                 {
                     <div class="stat">
-                        <span class="stat-label">P/T</span>
+                        <span class="stat-label">Set</span>
+                        <span>@card.SetName</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(card.CollectorNumber))
+                {
+                    <div class="stat">
+                        <span class="stat-label">Collector Number</span>
                         <span>
-                            @(string.IsNullOrWhiteSpace(card.Power) ? "-" : card.Power)
-                            /
-                            @(string.IsNullOrWhiteSpace(card.Toughness) ? "-" : card.Toughness)
+                            @card.SetCode.ToUpperInvariant() #@card.CollectorNumber
                         </span>
                     </div>
                 }
 
+                @if (!string.IsNullOrWhiteSpace(DisplayPower) ||
+                     !string.IsNullOrWhiteSpace(DisplayToughness))
+                {
+                    <div class="stat">
+                        <span class="stat-label">P/T</span>
+                        <span>
+                            @(string.IsNullOrWhiteSpace(DisplayPower) ? "-" : DisplayPower)
+                            /
+                            @(string.IsNullOrWhiteSpace(DisplayToughness) ? "-" : DisplayToughness)
+                        </span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(DisplayLoyalty))
+                {
+                    <div class="stat">
+                        <span class="stat-label">Loyalty</span>
+                        <span>@DisplayLoyalty</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(DisplayDefense))
+                {
+                    <div class="stat">
+                        <span class="stat-label">Defense</span>
+                        <span>@DisplayDefense</span>
+                    </div>
+                }
+
                 <div class="stat oracle-section">
+
                     <span class="stat-label">Oracle Text</span>
 
                     <p class="oracle-text">
-                        @(string.IsNullOrWhiteSpace(card.OracleText)
+                        @(string.IsNullOrWhiteSpace(DisplayOracleText)
                             ? "No abilities."
-                            : card.OracleText)
+                            : DisplayOracleText)
                     </p>
+
                 </div>
 
             </div>
+
+            @if (card.RelatedCards.Any(related =>
+                related.Id != card.Id &&
+                related.Id != Guid.Empty))
+            {
+                <div class="related-cards-section">
+
+                    <h2>Related Cards</h2>
+
+                    @foreach (var related in card.RelatedCards
+                        .Where(related =>
+                            related.Id != card.Id &&
+                            related.Id != Guid.Empty))
+                    {
+                        <a class="related-card"
+                           href="@($"/card/id/{related.Id}")">
+
+                            <div class="related-card-details">
+                                <strong>@related.Name</strong>
+                                <span>@related.TypeLine</span>
+                            </div>
+
+                            <span class="related-card-component">
+                                @FormatComponent(related.Component)
+                            </span>
+
+                        </a>
+                    }
+
+                </div>
+            }
 
         </div>
 
@@ -134,27 +269,174 @@ else
 @code {
     [Parameter]
     public string? Name { get; set; }
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? QueryName { get; set; }
+
+    [Parameter]
+    public Guid? CardId { get; set; }
 
     private Card? card;
 
+    private bool isLoading = true;
+
+    private int selectedFaceIndex;
+
+    private CardFace? SelectedFace =>
+        card != null &&
+        selectedFaceIndex >= 0 &&
+        selectedFaceIndex < card.Faces.Count
+            ? card.Faces[selectedFaceIndex]
+            : null;
+
+    private string DisplayName =>
+        SelectedFace?.Name ?? card?.Name ?? "";
+
+    private string DisplayManaCost =>
+        SelectedFace?.ManaCost ?? card?.ManaCost ?? "";
+
+    private string DisplayTypeLine =>
+        SelectedFace?.TypeLine ?? card?.TypeLine ?? "";
+
+    private string DisplayColor =>
+        SelectedFace?.Color ?? card?.Color ?? "";
+
+    private string? DisplayOracleText =>
+        SelectedFace != null
+            ? SelectedFace.OracleText
+            : card?.OracleText;
+
+    private string? DisplayPower =>
+        SelectedFace != null
+            ? SelectedFace.Power
+            : card?.Power;
+
+    private string? DisplayToughness =>
+        SelectedFace != null
+            ? SelectedFace.Toughness
+            : card?.Toughness;
+
+    private string? DisplayLoyalty =>
+        SelectedFace != null
+            ? SelectedFace.Loyalty
+            : card?.Loyalty;
+
+    private string? DisplayDefense =>
+        SelectedFace != null
+            ? SelectedFace.Defense
+            : card?.Defense;
+
     private string? GetImageUrl(string key)
     {
-        if (card?.ImageUris != null &&
-            card.ImageUris.TryGetValue(key, out var image))
+        if (SelectedFace?.ImageUris.TryGetValue(
+            key, out var faceImage) == true)
         {
-            return image.ToString();
+            return faceImage.ToString();
+        }
+
+        if (card?.ImageUris.TryGetValue(
+            key, out var cardImage) == true)
+        {
+            return cardImage.ToString();
         }
 
         return null;
     }
 
-    private string? ArtworkUrl => GetImageUrl("art_crop");
+    private string? ArtworkUrl =>
+        GetImageUrl("art_crop");
 
     private string? FullCardUrl =>
         GetImageUrl("border_crop") ??
         GetImageUrl("large") ??
         GetImageUrl("normal") ??
         GetImageUrl("png");
+
+    private void SelectFace(int index)
+    {
+        if (card == null ||
+            index < 0 ||
+            index >= card.Faces.Count)
+        {
+            return;
+        }
+
+        selectedFaceIndex = index;
+    }
+
+    private void NextFace()
+    {
+        if (card == null || card.Faces.Count < 2)
+        {
+            return;
+        }
+
+        selectedFaceIndex =
+            (selectedFaceIndex + 1) % card.Faces.Count;
+    }
+
+    private string GetFaceControlLabel()
+    {
+        if (card?.IsAdventure == true)
+            return "Adventure Options";
+
+        if (card?.IsRoom == true)
+            return "Room Doors";
+
+        if (card?.IsSplit == true)
+            return "Spell Options";
+
+        if (card?.IsFlip == true)
+            return "Card Orientation";
+
+        return "Card Faces";
+    }
+
+    private string GetLayoutName()
+    {
+        if (card == null)
+            return "";
+
+        if (card.IsRoom)
+            return "Room Card";
+
+        if (card.IsBattle)
+            return "Battle Card";
+
+        return card.Layout switch
+        {
+            "transform" => "Transforming Double-Faced Card",
+            "modal_dfc" => "Modal Double-Faced Card",
+            "adventure" => "Adventure Card",
+            "split" => "Split Card",
+            "meld" => "Meld Card",
+            "flip" => "Flip Card",
+            "prototype" => "Prototype Card",
+            "leveler" => "Level Up Card",
+            "class" => "Class Card",
+            "saga" => "Saga Card",
+            "case" => "Case Card",
+            "token" => "Token",
+            "double_faced_token" => "Double-Faced Token",
+            "emblem" => "Emblem",
+            "reversible_card" => "Reversible Card",
+            "host" => "Host Card",
+            "augment" => "Augment Card",
+            "art_series" => "Art Series Card",
+            _ => card.Layout.Replace("_", " ")
+        };
+    }
+
+    private static string FormatComponent(string component)
+    {
+        return component switch
+        {
+            "token" => "Token",
+            "meld_part" => "Meld Component",
+            "meld_result" => "Meld Result",
+            "combo_piece" => "Related Component",
+            _ => component.Replace("_", " ")
+        };
+    }
 
     private static string[] GetManaSymbols(string? manaCost)
     {
@@ -224,39 +506,79 @@ else
         return FormatColors(card.ColorIdentity);
     }
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
-        if (string.IsNullOrWhiteSpace(Name))
-        {
-            card = new Card();
-            return;
-        }
-
-        card = CardService.GetCard(Name);
-
-        if (card == null)
-        {
-            try
-            {
-                var results = await ScryfallService.GetCardsByNames(
-                    new List<string> { Name }
-                );
-
-                card = results.FirstOrDefault();
-            }
-            catch (HttpRequestException)
-            {
-                card = null;
-            }
-        }
+        selectedFaceIndex = 0;
     }
 
-    private void DeleteCard()
+    protected override async Task OnParametersSetAsync()
     {
-        if (Name != null)
+        isLoading = true;
+        card = null;
+        selectedFaceIndex = 0;
+
+        string? requestedName = QueryName ?? Name;
+
+        Logger.LogWarning(
+            "CARD DEBUG: Name={Name}, QueryName={QueryName}, CardId={CardId}",
+            Name,
+            QueryName,
+            CardId
+        );
+
+        try
         {
-            CardService.DeleteCard(Name);
+            if (CardId.HasValue)
+            {
+                card = await CardService.GetCardByIdAsync(CardId.Value);
+            }
+            else if (!string.IsNullOrWhiteSpace(requestedName))
+            {
+                requestedName = Uri.UnescapeDataString(requestedName).Trim();
+
+                Logger.LogWarning(
+                    "CARD DEBUG: Requesting {CardName}",
+                    requestedName
+                );
+
+                card = await CardService.GetCardByNameAsync(requestedName);
+            }
+            else
+            {
+                card = new Card();
+            }
+
+            Logger.LogWarning(
+                "CARD DEBUG: Result={CardName}, Layout={Layout}, Faces={Faces}",
+                card?.Name ?? "NULL",
+                card?.Layout ?? "NULL",
+                card?.Faces.Count ?? 0
+            );
+
+            if (card != null && requestedName != null)
+            {
+                int matchingFace = card.Faces.FindIndex(face =>
+                    string.Equals(
+                        face.Name,
+                        requestedName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
+
+                if (matchingFace >= 0)
+                {
+                    selectedFaceIndex = matchingFace;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "CARD DEBUG: Card loading failed");
             card = null;
+        }
+        finally
+        {
+            isLoading = false;
         }
     }
 }

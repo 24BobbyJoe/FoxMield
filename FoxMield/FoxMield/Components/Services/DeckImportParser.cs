@@ -23,9 +23,11 @@ namespace FoxMield.Components.Services
                     "Please paste a deck or upload a file.");
             }
 
-            string content = input.Trim().TrimStart('\uFEFF');
+            string content =
+                input.Trim().TrimStart('\uFEFF');
 
-            if (content.StartsWith("{") || content.StartsWith("["))
+            if (content.StartsWith("{") ||
+                content.StartsWith("["))
             {
                 return ParseJson(content);
             }
@@ -35,11 +37,26 @@ namespace FoxMield.Components.Services
                 return ParseCsv(content);
             }
 
+            var entries = DeckTextParser.Parse(content);
+
             return new DeckImportResult
             {
-                Format = "Plain Text",
-                Cards = DeckTextParser.Parse(content)
+                Format = HasPrintings(entries)
+                    ? "Plain Text — With Printings"
+                    : "Plain Text",
+
+                Cards = entries
             };
+        }
+
+        private static bool HasPrintings(
+            IEnumerable<DeckEntry> entries)
+        {
+            return entries.Any(entry =>
+                entry.CardId.HasValue ||
+                (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                 !string.IsNullOrWhiteSpace(
+                     entry.CollectorNumber)));
         }
 
         private static bool IsCsv(string content)
@@ -48,16 +65,25 @@ namespace FoxMield.Components.Services
                 .Split('\n', 2)[0]
                 .Trim();
 
-            header = new string(header
-                .Where(c => c != '"' && !char.IsWhiteSpace(c))
-                .ToArray());
+            string[] columns = header
+                .Split(',')
+                .Select(column =>
+                    column.Trim().Trim('"').Trim())
+                .ToArray();
 
-            return header.Equals(
-                "Section,Quantity,Name",
-                StringComparison.OrdinalIgnoreCase);
+            return columns.Contains(
+                       "Section",
+                       StringComparer.OrdinalIgnoreCase) &&
+                   columns.Contains(
+                       "Quantity",
+                       StringComparer.OrdinalIgnoreCase) &&
+                   columns.Contains(
+                       "Name",
+                       StringComparer.OrdinalIgnoreCase);
         }
 
-        private static DeckImportResult ParseJson(string content)
+        private static DeckImportResult ParseJson(
+            string content)
         {
             try
             {
@@ -72,51 +98,79 @@ namespace FoxMield.Components.Services
                         "The JSON must contain a deck object.");
                 }
 
-                if (!root.TryGetProperty("Cards", out JsonElement cards) ||
+                if (!TryGetProperty(
+                        root, "Cards", out var cards) ||
                     cards.ValueKind != JsonValueKind.Array)
                 {
                     throw new FormatException(
                         "The JSON deck must contain a Cards array.");
                 }
 
-                string? deckName = null;
-
-                if (root.TryGetProperty("Name", out JsonElement name) &&
-                    name.ValueKind == JsonValueKind.String)
-                {
-                    deckName = name.GetString();
-                }
+                string? deckName =
+                    GetJsonString(root, "Name");
 
                 List<DeckEntry> entries = new();
 
-                foreach (JsonElement item in cards.EnumerateArray())
+                foreach (JsonElement item
+                    in cards.EnumerateArray())
                 {
                     if (item.ValueKind != JsonValueKind.Object ||
-                        !item.TryGetProperty("Name", out JsonElement cardName) ||
-                        cardName.ValueKind != JsonValueKind.String ||
-                        !item.TryGetProperty("Quantity", out JsonElement quantity) ||
-                        quantity.ValueKind != JsonValueKind.Number ||
-                        !quantity.TryGetInt32(out int amount) ||
-                        !item.TryGetProperty("Section", out JsonElement section) ||
-                        section.ValueKind != JsonValueKind.String)
+                        !TryGetProperty(
+                            item, "Quantity", out var quantity) ||
+                        quantity.ValueKind !=
+                            JsonValueKind.Number ||
+                        !quantity.TryGetInt32(out int amount))
                     {
                         throw new FormatException(
-                            "A JSON card entry is missing valid fields.");
+                            "A JSON card entry has an invalid quantity.");
+                    }
+
+                    string? name =
+                        GetJsonString(item, "Name");
+
+                    string? section =
+                        GetJsonString(item, "Section");
+
+                    if (string.IsNullOrWhiteSpace(name) ||
+                        string.IsNullOrWhiteSpace(section))
+                    {
+                        throw new FormatException(
+                            "A JSON card entry is missing its name or section.");
                     }
 
                     entries.Add(new DeckEntry
                     {
-                        Name = cardName.GetString() ?? "",
+                        Name = name,
+
                         Quantity = amount,
-                        Section = NormalizeSection(
-                            section.GetString() ?? "")
+
+                        Section = NormalizeSection(section),
+
+                        CardId = ParseGuid(
+                            GetJsonString(item, "CardId")
+                            ?? GetJsonString(item, "ScryfallId")),
+
+                        OracleId = ParseGuid(
+                            GetJsonString(item, "OracleId")),
+
+                        SetCode =
+                            GetJsonString(item, "SetCode")
+                            ?? "",
+
+                        CollectorNumber =
+                            GetJsonString(item, "CollectorNumber")
+                            ?? ""
                     });
                 }
 
                 return new DeckImportResult
                 {
                     DeckName = deckName,
-                    Format = "JSON",
+
+                    Format = HasPrintings(entries)
+                        ? "JSON — With Printings"
+                        : "JSON",
+
                     Cards = ValidateAndCombine(entries)
                 };
             }
@@ -127,7 +181,70 @@ namespace FoxMield.Components.Services
             }
         }
 
-        private static DeckImportResult ParseCsv(string content)
+        private static bool TryGetProperty(
+            JsonElement element,
+            string name,
+            out JsonElement value)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property
+                    in element.EnumerateObject())
+                {
+                    if (property.Name.Equals(
+                        name,
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        value = property.Value;
+                        return true;
+                    }
+                }
+            }
+
+            value = default;
+            return false;
+        }
+
+        private static string? GetJsonString(
+            JsonElement element,
+            string name)
+        {
+            if (TryGetProperty(
+                element, name, out var value))
+            {
+                if (value.ValueKind == JsonValueKind.String)
+                {
+                    return value.GetString();
+                }
+
+                if (value.ValueKind == JsonValueKind.Number)
+                {
+                    return value.GetRawText();
+                }
+            }
+
+            return null;
+        }
+
+        private static Guid? ParseGuid(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (!Guid.TryParse(value, out Guid id) ||
+                id == Guid.Empty)
+            {
+                throw new FormatException(
+                    $"Invalid card identifier: {value}");
+            }
+
+            return id;
+        }
+
+        private static DeckImportResult ParseCsv(
+            string content)
         {
             List<string[]> rows = ReadCsvRows(content);
 
@@ -137,19 +254,60 @@ namespace FoxMield.Components.Services
                     "The CSV must contain a header and at least one card.");
             }
 
+            string[] headers = rows[0]
+                .Select(header => header.Trim())
+                .ToArray();
+
+            int sectionIndex = FindColumn(
+                headers, "Section");
+
+            int quantityIndex = FindColumn(
+                headers, "Quantity");
+
+            int nameIndex = FindColumn(
+                headers, "Name");
+
+            int setIndex = FindColumn(
+                headers, "SetCode");
+
+            int collectorIndex = FindColumn(
+                headers, "CollectorNumber");
+
+            int cardIdIndex = FindColumn(
+                headers, "CardId");
+
+            if (cardIdIndex < 0)
+            {
+                cardIdIndex = FindColumn(
+                    headers, "ScryfallId");
+            }
+
+            int oracleIdIndex = FindColumn(
+                headers, "OracleId");
+
+            if (sectionIndex < 0 ||
+                quantityIndex < 0 ||
+                nameIndex < 0)
+            {
+                throw new FormatException(
+                    "CSV requires Section, Quantity and Name columns.");
+            }
+
             List<DeckEntry> entries = new();
 
             for (int i = 1; i < rows.Count; i++)
             {
                 string[] row = rows[i];
 
-                if (row.Length != 3)
+                if (row.Length != headers.Length)
                 {
                     throw new FormatException(
                         $"Invalid CSV row {i + 1}.");
                 }
 
-                if (!int.TryParse(row[1], out int quantity))
+                if (!int.TryParse(
+                    GetColumn(row, quantityIndex),
+                    out int quantity))
                 {
                     throw new FormatException(
                         $"Invalid quantity on CSV row {i + 1}.");
@@ -157,20 +315,59 @@ namespace FoxMield.Components.Services
 
                 entries.Add(new DeckEntry
                 {
-                    Section = NormalizeSection(row[0]),
+                    Section = NormalizeSection(
+                        GetColumn(row, sectionIndex)),
+
                     Quantity = quantity,
-                    Name = row[2].Trim()
+
+                    Name = GetColumn(row, nameIndex),
+
+                    SetCode = GetColumn(row, setIndex),
+
+                    CollectorNumber =
+                        GetColumn(row, collectorIndex),
+
+                    CardId = ParseGuid(
+                        GetColumn(row, cardIdIndex)),
+
+                    OracleId = ParseGuid(
+                        GetColumn(row, oracleIdIndex))
                 });
             }
 
             return new DeckImportResult
             {
-                Format = "CSV",
+                Format = HasPrintings(entries)
+                    ? "CSV — With Printings"
+                    : "CSV",
+
                 Cards = ValidateAndCombine(entries)
             };
         }
 
-        private static List<string[]> ReadCsvRows(string content)
+        private static int FindColumn(
+            string[] headers,
+            string name)
+        {
+            return Array.FindIndex(
+                headers,
+                header => header.Equals(
+                    name,
+                    StringComparison.OrdinalIgnoreCase)
+            );
+        }
+
+        private static string GetColumn(
+            string[] row,
+            int index)
+        {
+            return index >= 0 && index < row.Length
+                ? row[index].Trim()
+                : "";
+        }
+
+        private static List<string[]> ReadCsvRows(
+            string content)
         {
             List<string[]> rows = new();
             List<string> columns = new();
@@ -201,8 +398,10 @@ namespace FoxMield.Components.Services
                     columns.Add(field.ToString());
                     field.Clear();
                 }
-                else if ((character == '\n' || character == '\r') &&
-                         !inQuotes)
+                else if (
+                    (character == '\n' ||
+                     character == '\r') &&
+                    !inQuotes)
                 {
                     if (character == '\r' &&
                         i + 1 < content.Length &&
@@ -214,7 +413,8 @@ namespace FoxMield.Components.Services
                     columns.Add(field.ToString());
                     field.Clear();
 
-                    if (columns.Any(c => !string.IsNullOrWhiteSpace(c)))
+                    if (columns.Any(column =>
+                        !string.IsNullOrWhiteSpace(column)))
                     {
                         rows.Add(columns.ToArray());
                     }
@@ -235,7 +435,8 @@ namespace FoxMield.Components.Services
 
             columns.Add(field.ToString());
 
-            if (columns.Any(c => !string.IsNullOrWhiteSpace(c)))
+            if (columns.Any(column =>
+                !string.IsNullOrWhiteSpace(column)))
             {
                 rows.Add(columns.ToArray());
             }
@@ -243,22 +444,53 @@ namespace FoxMield.Components.Services
             return rows;
         }
 
-        private static string NormalizeSection(string section)
+        private static string NormalizeSection(
+            string section)
         {
             return section.Trim().ToLowerInvariant() switch
             {
-                "commander" or "commanders" => "Commander",
-                "deck" or "main deck" or "main" or "mainboard"
-                    => "Main Deck",
+                "commander" or "commanders" =>
+                    "Commander",
+
+                "deck" or "main deck" or "main" or
+                "mainboard" => "Main Deck",
+
                 "sideboard" => "Sideboard",
-                "maybeboard" or "considering" => "Maybeboard",
+
+                "maybeboard" or "considering" =>
+                    "Maybeboard",
+
                 "companion" => "Companion",
+
                 _ => throw new FormatException(
                     $"Unknown deck section: {section}")
             };
         }
 
-        private static List<DeckEntry> ValidateAndCombine(
+        public static string GetCardIdentity(
+            DeckEntry entry)
+        {
+            if (entry.CardId.HasValue &&
+                entry.CardId.Value != Guid.Empty)
+            {
+                return $"id:{entry.CardId.Value}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                !string.IsNullOrWhiteSpace(
+                    entry.CollectorNumber))
+            {
+                return
+                    $"printing:{entry.SetCode.Trim().ToUpperInvariant()}:" +
+                    entry.CollectorNumber.Trim()
+                        .ToUpperInvariant();
+            }
+
+            return
+                $"name:{entry.Name.Trim().ToUpperInvariant()}";
+        }
+
+        public static List<DeckEntry> ValidateAndCombine(
             List<DeckEntry> entries)
         {
             List<DeckEntry> result = new();
@@ -277,11 +509,15 @@ namespace FoxMield.Components.Services
                         $"Invalid quantity for {entry.Name}.");
                 }
 
-                DeckEntry? existing = result.FirstOrDefault(c =>
-                    c.Name.Equals(
-                        entry.Name.Trim(),
-                        StringComparison.OrdinalIgnoreCase) &&
-                    c.Section == entry.Section);
+                entry.Section =
+                    NormalizeSection(entry.Section);
+
+                string identity = GetCardIdentity(entry);
+
+                DeckEntry? existing = result
+                    .FirstOrDefault(card =>
+                        GetCardIdentity(card) == identity &&
+                        card.Section == entry.Section);
 
                 if (existing != null)
                 {
@@ -292,8 +528,20 @@ namespace FoxMield.Components.Services
                 {
                     result.Add(new DeckEntry
                     {
+                        CardId = entry.CardId,
+
+                        OracleId = entry.OracleId,
+
                         Name = entry.Name.Trim(),
+
+                        SetCode =
+                            entry.SetCode?.Trim() ?? "",
+
+                        CollectorNumber =
+                            entry.CollectorNumber?.Trim() ?? "",
+
                         Quantity = entry.Quantity,
+
                         Section = entry.Section
                     });
                 }

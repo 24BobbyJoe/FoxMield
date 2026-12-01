@@ -321,3 +321,88 @@
     color: #b8b8bf;
     font-size: 14px;
 }
+.printing-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 14px;
+}
+
+    .printing-toggle input {
+        accent-color: #e03547;
+    }
+
+.editor-selected-card {
+    margin-top: 12px;
+    padding: 12px;
+    background: #252529;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    color: #ffffff;
+}
+
+.editor-card-search-results {
+    display: grid;
+    grid-template-columns: repeat( auto-fill, minmax(280px, 1fr) );
+    gap: 14px;
+    max-height: 600px;
+    overflow-y: auto;
+    margin-top: 20px;
+}
+
+.editor-search-card {
+    display: flex;
+    gap: 14px;
+    padding: 14px;
+    background: #242428;
+    border: 1px solid #3a3a40;
+    border-radius: 8px;
+}
+
+    .editor-search-card img {
+        width: 95px;
+        height: auto;
+        align-self: flex-start;
+        border-radius: 6px;
+    }
+
+.editor-search-card-details {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 7px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+    .editor-search-card-details span {
+        color: #aaaab2;
+        font-size: 12px;
+    }
+
+    .editor-search-card-details a {
+        color: #ff6474;
+        font-size: 12px;
+    }
+
+    .editor-search-card-details button {
+        padding: 8px 12px;
+        background: #922534;
+        border: 1px solid #e03547;
+        border-radius: 6px;
+        color: white;
+        cursor: pointer;
+        margin-top: auto;
+    }
+
+        .editor-search-card-details button:hover {
+            background: #c92838;
+        }
+
+.editor-printing-label {
+    display: block;
+    color: #9999a3;
+    font-size: 11px;
+    margin-top: 4px;
+}
