@@ -1,6 +1,7 @@
 ﻿@page "/decks/{Id:guid}/edit"
 @rendermode InteractiveServer
 
+@using FoxMield.Components
 @using FoxMield.Components.Models
 @using FoxMield.Components.Services
 @using Microsoft.AspNetCore.Components.Authorization
@@ -137,38 +138,51 @@
                     {
                         <div class="editor-search-card" @key="result.Id">
 
-                            @if (result.ImageUris.TryGetValue(
-                                "normal", out var image))
-                            {
-                                <img src="@image.ToString()"
-                                     alt="@result.Name" />
-                            }
+                            <CardHoverPreview Card="@result">
+
+                                @if (result.ImageUris.TryGetValue(
+                                    "normal", out var image))
+                                {
+                                    <img src="@image.ToString()"
+                                         alt="@result.Name"
+                                         loading="lazy" />
+                                }
+
+                            </CardHoverPreview>
 
                             <div class="editor-search-card-details">
 
-                                <strong>@result.Name</strong>
+                                <CardHoverPreview Card="@result">
+                                    <strong class="editor-search-card-name">
+                                        @result.Name
+                                    </strong>
+                                </CardHoverPreview>
 
                                 <span>@result.TypeLine</span>
 
-                                <span>
-                                    @result.SetName
-                                </span>
+                                <span>@result.SetName</span>
 
                                 <span>
                                     @result.SetCode.ToUpperInvariant()
                                     #@result.CollectorNumber
                                 </span>
 
-                                <a href="@($"/card/id/{result.Id}")"
-                                   target="_blank"
-                                   rel="noopener noreferrer">
-                                    View Card Information
-                                </a>
+                                <div class="editor-search-actions">
 
-                                <button type="button"
-                                        @onclick="() => SelectCard(result)">
-                                    Select Card
-                                </button>
+                                    <a href="@($"/card/id/{result.Id}")"
+                                       class="editor-view-card-button"
+                                       target="_blank"
+                                       rel="noopener noreferrer">
+                                        View Card Information
+                                    </a>
+
+                                    <button type="button"
+                                            class="editor-select-card-button"
+                                            @onclick="() => SelectCard(result)">
+                                        Select Card
+                                    </button>
+
+                                </div>
 
                             </div>
 
@@ -211,17 +225,23 @@
                             <div class="editor-card-row" @key="entry">
 
                                 <div class="editor-card-name">
-                                    <a href="@GetCardUrl(entry)">
-                                        @entry.Name
-                                    </a>
 
-                                    @if (!string.IsNullOrWhiteSpace(entry.SetCode))
-                                    {
-                                        <small class="editor-printing-label">
-                                            @entry.SetCode.ToUpperInvariant()
-                                            #@entry.CollectorNumber
-                                        </small>
-                                    }
+                                    <CardHoverPreview Card="@GetCard(entry)">
+
+                                        <a href="@GetCardUrl(entry)">
+                                            @entry.Name
+                                        </a>
+
+                                        @if (!string.IsNullOrWhiteSpace(entry.SetCode))
+                                        {
+                                            <small class="editor-printing-label">
+                                                @entry.SetCode.ToUpperInvariant()
+                                                #@entry.CollectorNumber
+                                            </small>
+                                        }
+
+                                    </CardHoverPreview>
+
                                 </div>
 
                                 <div class="editor-card-controls">
@@ -312,6 +332,8 @@
     private string newCardName = "";
     private int newCardQuantity = 1;
     private string newCardSection = "Main Deck";
+
+    private Dictionary<DeckEntry, Card> cardDetails = new();
 
     private static readonly string[] Sections =
     {
@@ -514,6 +536,8 @@
             workingCards = deck.Cards
                 .Select(entry => CopyEntry(entry))
                 .ToList();
+
+            await LoadCardDetailsAsync();
         }
         catch (Exception)
         {
@@ -595,10 +619,12 @@
         if (existing != null)
         {
             existing.Quantity += newCardQuantity;
+            cardDetails[existing] = selectedCard;
         }
         else
         {
             workingCards.Add(newEntry);
+            cardDetails[newEntry] = selectedCard;
         }
 
         selectedCard = null;
@@ -763,5 +789,42 @@
 
         return "/card?name=" +
             Uri.EscapeDataString(entry.Name);
+    }
+
+    private Card? GetCard(DeckEntry entry)
+    {
+        if (cardDetails.TryGetValue(entry, out var card))
+        {
+            return card;
+        }
+
+        foreach (var pair in cardDetails)
+        {
+            if (SameCard(pair.Key, entry))
+            {
+                return pair.Value;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task LoadCardDetailsAsync()
+    {
+        cardDetails.Clear();
+
+        try
+        {
+            cardDetails = await ScryfallService
+                .GetDeckCardsAsync(workingCards);
+        }
+        catch (HttpRequestException)
+        {
+            cardDetails.Clear();
+        }
+        catch (TaskCanceledException)
+        {
+            cardDetails.Clear();
+        }
     }
 }

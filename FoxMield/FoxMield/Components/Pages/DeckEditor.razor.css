@@ -406,3 +406,88 @@
     font-size: 11px;
     margin-top: 4px;
 }
+
+.editor-card-name ::deep .card-hover-target {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+    .editor-card-name ::deep .card-hover-target a {
+        overflow-wrap: anywhere;
+    }
+
+.editor-search-card > ::deep .card-hover-target {
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+    .editor-search-card > ::deep .card-hover-target > img {
+        display: block;
+        width: 95px;
+        height: auto;
+        border-radius: 6px;
+    }
+
+.editor-search-card-name {
+    cursor: help;
+    transition: color 0.2s ease;
+}
+
+    .editor-search-card-name:hover {
+        color: #ff6474;
+    }
+
+.editor-search-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+    .editor-search-actions .editor-view-card-button,
+    .editor-search-actions .editor-select-card-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 10px 12px;
+        box-sizing: border-box;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: center;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .editor-search-actions .editor-view-card-button {
+        background-color: transparent;
+        border: 1px solid #e03547;
+        color: #ff6474;
+    }
+
+        .editor-search-actions .editor-view-card-button:hover {
+            background-color: #40252d;
+            border-color: #ff6474;
+            color: #ffffff;
+        }
+
+    .editor-search-actions .editor-select-card-button {
+        background-color: #922534;
+        border: 1px solid #e03547;
+        color: #ffffff;
+        margin: 0;
+    }
+
+        .editor-search-actions .editor-select-card-button:hover {
+            background-color: #c92838;
+        }
+
+    .editor-search-actions a:focus-visible,
+    .editor-search-actions button:focus-visible {
+        outline: 2px solid #ff6474;
+        outline-offset: 3px;
+    }

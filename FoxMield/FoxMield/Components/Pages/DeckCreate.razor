@@ -368,7 +368,7 @@
             return;
         }
 
-        DeckEntry? existingEntry = deck.Cards.FirstOrDefault(c => c.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase) && c.Section == sectionName);
+        //DeckEntry? existingEntry = deck.Cards.FirstOrDefault(c => c.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase) && c.Section == sectionName);
 
         if(existingEntry != null)
         {
@@ -381,7 +381,7 @@
         }
 
         addedCards[card.Name] = card;
-        deck.Cards.Add(new DeckEntry{
+
         deck.Cards.Add(new DeckEntry
         {
             CardId = card.Id == Guid.Empty
