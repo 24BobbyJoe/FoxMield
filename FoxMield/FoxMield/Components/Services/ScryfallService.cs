@@ -55,6 +55,8 @@ namespace FoxMield.Components.Services
 
                         ManaCost = GetString(item, "mana_cost"),
 
+                        ProducedMana = GetStringArray(item, "produced_mana"),
+
                         Cmc = item.TryGetProperty("cmc", out var cmc)? cmc.GetDouble(): 0,
 
                         TypeLine = GetString(item, "type_line"),

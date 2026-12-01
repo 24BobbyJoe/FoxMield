@@ -6,7 +6,6 @@ using FoxMield.Components.Services;
 using FoxMield.App_Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Antiforgery;
 using System.Security.Claims;
 
@@ -25,6 +24,7 @@ builder.Services.AddScoped<DeckService>();
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CardAnalysisService>();
+builder.Services.AddScoped<WinSpeedSimulator>();
 
 builder.Services.AddAuthentication(
     CookieAuthenticationDefaults.AuthenticationScheme

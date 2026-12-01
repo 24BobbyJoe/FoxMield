@@ -14,6 +14,12 @@
 
         public bool IsWinCondition { get; set; }
 
+        public bool IsDirectWinCondition { get; set; }
+
+        public bool IsConditionalWinCondition { get; set; }
+
+        public List<string> WinConditionTypes { get; set; } = new();
+
         public bool IsComboPiece { get; set; }
 
         public List<string> Reasons { get; set; } = new();

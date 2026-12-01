@@ -18,7 +18,10 @@
 
 @if (isLoading)
 {
-    <p>Loading your decks...</p>
+    <div class="loading-container">
+        <div class="loading-spinner"></div>
+        <p>Loading and analyzing your deck...</p>
+    </div>
 }
 else if (decks.Count == 0)
 {
@@ -47,7 +50,9 @@ else
     {
         <h2>@analysis.DeckName</h2>
 
-        <p>Cards analyzed: @analysis.TotalCardsAnalyzed</p>
+        <p>Unique cards analyzed: @analysis.TotalCardsAnalyzed</p>
+
+        <p>Total card copies: @analysis.TotalCardCopiesAnalyzed</p>
 
         <h3>Card Roles</h3>
 
@@ -100,33 +105,43 @@ else
         if (!Guid.TryParse(selectedDeckId, out Guid deckId))
             return;
 
-        var authState =
-            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        isLoading = true;
 
-        string? userId = authState.User
-            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        try
+        {
+            var authState =
+                await AuthenticationStateProvider.GetAuthenticationStateAsync();
 
-        if (string.IsNullOrEmpty(userId))
-            return;
+            string? userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        Deck? selectedDeck =
-            await DeckService.GetDeckAsync(deckId, userId);
+            if (string.IsNullOrEmpty(userId))
+                return;
 
-        if (selectedDeck == null)
-            return;
+            Deck? selectedDeck =
+                await DeckService.GetDeckAsync(deckId, userId);
 
-        List<string> names = selectedDeck.Cards
-            .Select(card => card.Name)
-            .Distinct()
-            .ToList();
+            if (selectedDeck == null)
+                return;
 
-        List<Card> cards =
-            await ScryfallService.GetCardsByNames(names);
+            List<string> names = selectedDeck.Cards
+                .Select(card => card.Name)
+                .Distinct()
+                .ToList();
 
-        analysis = CardAnalysisService.CreateDeckAnalysis(
-            selectedDeck.Id,
-            selectedDeck.Name,
-            cards
-        );
+            List<Card> cards =
+                await ScryfallService.GetCardsByNames(names);
+
+            analysis = CardAnalysisService.CreateDeckAnalysis(
+                selectedDeck.Id,
+                selectedDeck.Name,
+                cards,
+                selectedDeck.Cards
+            );
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 }

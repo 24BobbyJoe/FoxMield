@@ -1,0 +1,269 @@
+﻿@page "/WinSpeedTest"
+@rendermode InteractiveServer
+
+@using FoxMield.Components.Models
+@using FoxMield.Components.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+@inject DeckService DeckService
+@inject ScryfallService ScryfallService
+@inject WinSpeedSimulator WinSpeedSimulator
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Win Speed Test</PageTitle>
+
+<h1>Win Speed Test</h1>
+
+<p>Run simulated games with one of your saved decks.</p>
+
+@if (isLoading)
+{
+    <p>Loading decks...</p>
+}
+else if (decks.Count == 0)
+{
+    <p>You don't have any saved decks yet.</p>
+}
+else
+{
+    <div class="mb-3">
+        <label for="deckSelect" class="form-label">Select a deck</label>
+
+        <select id="deckSelect" class="form-select" @bind="selectedDeckId">
+            <option value="">Choose a deck</option>
+
+            @foreach (Deck deck in decks)
+            {
+                <option value="@deck.Id">@deck.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label for="gameCount" class="form-label">
+            Number of games to simulate
+        </label>
+
+        <input id="gameCount"
+               type="number"
+               class="form-control"
+               min="1"
+               max="100000"
+               @bind="gamesToSimulate" />
+    </div>
+
+    <div class="mb-3">
+        <label for="maxTurns" class="form-label">
+            Maximum turns per game
+        </label>
+
+        <input id="maxTurns"
+               type="number"
+               class="form-control"
+               min="1"
+               max="50"
+               @bind="maximumTurns" />
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="RunSimulation"
+            disabled="@isSimulating">
+        @(isSimulating ? "Simulating..." : "Run Simulation")
+    </button>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <p class="text-danger mt-3">@errorMessage</p>
+}
+
+@if (result != null)
+{
+    <hr />
+
+    <h2>Simulation Results</h2>
+
+    <p><strong>Deck:</strong> @selectedDeckName</p>
+
+    <p><strong>Games simulated:</strong> @result.GamesSimulated</p>
+
+    <p><strong>Games won:</strong> @result.GamesWon</p>
+
+    <p>
+        <strong>Win rate:</strong>
+        @(result.GamesSimulated > 0
+            ? $"{(double)result.GamesWon / result.GamesSimulated * 100:F2}%"
+            : "0%")
+    </p>
+
+    <p>
+        <strong>Earliest win turn:</strong>
+        @(result.EarliestWinTurn == 0 ? "No wins recorded" : result.EarliestWinTurn)
+    </p>
+
+    <p><strong>Average win turn:</strong> @result.AverageWinTurn.ToString("F2")</p>
+
+    <p><strong>Median win turn:</strong> @result.MedianWinTurn.ToString("F2")</p>
+
+
+    <h3>Mana Statistics</h3>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Turn</th>
+                <th>Average Lands</th>
+                <th>Average Mana</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var turn in result.AverageManaByTurn.OrderBy(t => t.Key))
+            {
+                <tr>
+                    <td>@turn.Key</td>
+                    <td>@result.AverageLandsByTurn[turn.Key].ToString("F2")</td>
+                    <td>@turn.Value.ToString("F2")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+
+    <h3>Wins by Turn</h3>
+
+    @foreach (var turn in result.WinsByTurn.OrderBy(t => t.Key))
+    {
+        <p>Turn @turn.Key: @turn.Value wins</p>
+    }
+}
+
+@code {
+    private List<Deck> decks = new();
+
+    private string selectedDeckId = "";
+    private string selectedDeckName = "";
+
+    private int gamesToSimulate = 10000;
+    private int maximumTurns = 15;
+
+    private bool isLoading = true;
+    private bool isSimulating = false;
+
+    private string errorMessage = "";
+
+    private WinSpeedResult? result;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        var user = authenticationState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        string? userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            decks = await DeckService.GetAllDecksAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Could not load decks: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task RunSimulation()
+    {
+        result = null;
+        errorMessage = "";
+
+        if (!Guid.TryParse(selectedDeckId, out Guid deckId))
+        {
+            errorMessage = "Please select a deck.";
+            return;
+        }
+
+        if (gamesToSimulate < 1 || gamesToSimulate > 100000)
+        {
+            errorMessage = "Choose between 1 and 100,000 games.";
+            return;
+        }
+
+        if (maximumTurns < 1 || maximumTurns > 50)
+        {
+            errorMessage = "Choose between 1 and 50 turns.";
+            return;
+        }
+
+        isSimulating = true;
+
+        try
+        {
+            var authenticationState =
+                await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+            string? userId = authenticationState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            Deck? selectedDeck =
+                await DeckService.GetDeckAsync(deckId, userId);
+
+            if (selectedDeck == null)
+            {
+                errorMessage = "Could not find that deck.";
+                return;
+            }
+
+            selectedDeckName = selectedDeck.Name;
+
+            List<string> cardNames = selectedDeck.Cards
+                .Select(c => c.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            List<Card> cards =
+                await ScryfallService.GetCardsByNames(cardNames);
+
+            result = await Task.Run(() =>
+                WinSpeedSimulator.Simulate(
+                    selectedDeck,
+                    cards,
+                    gamesToSimulate,
+                    maximumTurns
+                )
+            );
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Simulation failed: {ex.Message}";
+        }
+        finally
+        {
+            isSimulating = false;
+        }
+    }
+}
