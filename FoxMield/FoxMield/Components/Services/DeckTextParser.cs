@@ -10,22 +10,26 @@ namespace FoxMield.Components.Services
             RegexOptions.IgnoreCase);
 
         private static readonly Regex SetInformation = new(
-            @"^(?<name>.+?)\s+\([A-Za-z0-9]{2,12}\)\s+\S+$");
+            @"^(?<name>.+?)\s+\((?<set>[A-Za-z0-9]{2,12})\)\s+(?<number>\S+)$");
 
-        private static readonly Dictionary<string, string> Sections = new(
-            StringComparer.OrdinalIgnoreCase)
-        {
-            ["Commander"] = "Commander",
-            ["Commanders"] = "Commander",
-            ["Deck"] = "Main Deck",
-            ["Main"] = "Main Deck",
-            ["Mainboard"] = "Main Deck",
-            ["Main Deck"] = "Main Deck",
-            ["Sideboard"] = "Sideboard",
-            ["Maybeboard"] = "Maybeboard",
-            ["Considering"] = "Maybeboard",
-            ["Companion"] = "Companion"
-        };
+        private static readonly Regex IdentityTag = new(
+            @"\s+\[(?<type>id|oracle):(?<value>[^\]]+)\]\s*$",
+            RegexOptions.IgnoreCase);
+
+        private static readonly Dictionary<string, string>
+            Sections = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Commander"] = "Commander",
+                ["Commanders"] = "Commander",
+                ["Deck"] = "Main Deck",
+                ["Main"] = "Main Deck",
+                ["Mainboard"] = "Main Deck",
+                ["Main Deck"] = "Main Deck",
+                ["Sideboard"] = "Sideboard",
+                ["Maybeboard"] = "Maybeboard",
+                ["Considering"] = "Maybeboard",
+                ["Companion"] = "Companion"
+            };
 
         public static List<DeckEntry> Parse(string? deckText)
         {
@@ -39,7 +43,9 @@ namespace FoxMield.Components.Services
 
             string currentSection = "Main Deck";
 
-            string[] lines = deckText.Split('\n');
+            string[] lines = deckText
+                .TrimStart('\uFEFF')
+                .Split('\n');
 
             for (int i = 0; i < lines.Length; i++)
             {
@@ -58,7 +64,8 @@ namespace FoxMield.Components.Services
                 header = Regex.Replace(
                     header,
                     @"\s*\(\d+\)$",
-                    "");
+                    ""
+                );
 
                 if (Sections.TryGetValue(
                     header, out string? section))
@@ -74,7 +81,8 @@ namespace FoxMield.Components.Services
                 }
 
                 if (line.StartsWith(
-                    "SB:", StringComparison.OrdinalIgnoreCase))
+                    "SB:",
+                    StringComparison.OrdinalIgnoreCase))
                 {
                     currentSection = "Sideboard";
                     line = line[3..].Trim();
@@ -90,7 +98,8 @@ namespace FoxMield.Components.Services
                     quantity = int.Parse(
                         match.Groups["quantity"].Value);
 
-                    cardName = match.Groups["name"].Value.Trim();
+                    cardName =
+                        match.Groups["name"].Value.Trim();
                 }
 
                 if (quantity <= 0)
@@ -99,22 +108,74 @@ namespace FoxMield.Components.Services
                         $"Invalid quantity on line {i + 1}.");
                 }
 
+                Guid? cardId = null;
+                Guid? oracleId = null;
+
+                Match identityMatch =
+                    IdentityTag.Match(cardName);
+
+                while (identityMatch.Success)
+                {
+                    if (!Guid.TryParse(
+                        identityMatch.Groups["value"].Value,
+                        out Guid id) ||
+                        id == Guid.Empty)
+                    {
+                        throw new FormatException(
+                            $"Invalid card ID on line {i + 1}.");
+                    }
+
+                    string type =
+                        identityMatch.Groups["type"].Value;
+
+                    if (type.Equals(
+                        "id",
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        cardId = id;
+                    }
+                    else
+                    {
+                        oracleId = id;
+                    }
+
+                    cardName = cardName[
+                        ..identityMatch.Index].Trim();
+
+                    identityMatch =
+                        IdentityTag.Match(cardName);
+                }
+
                 cardName = Regex.Replace(
                     cardName,
                     @"\s+(?:#\S+\s*)+$",
-                    "").Trim();
+                    ""
+                ).Trim();
 
                 cardName = Regex.Replace(
                     cardName,
                     @"\s+\*(F|E)\*\s*$",
                     "",
-                    RegexOptions.IgnoreCase).Trim();
+                    RegexOptions.IgnoreCase
+                ).Trim();
 
-                Match setMatch = SetInformation.Match(cardName);
+                string setCode = "";
+                string collectorNumber = "";
+
+                Match setMatch =
+                    SetInformation.Match(cardName);
 
                 if (setMatch.Success)
                 {
-                    cardName = setMatch.Groups["name"].Value.Trim();
+                    cardName =
+                        setMatch.Groups["name"].Value.Trim();
+
+                    setCode =
+                        setMatch.Groups["set"].Value
+                            .ToLowerInvariant();
+
+                    collectorNumber =
+                        setMatch.Groups["number"].Value;
                 }
 
                 if (string.IsNullOrWhiteSpace(cardName))
@@ -123,37 +184,19 @@ namespace FoxMield.Components.Services
                         $"Missing card name on line {i + 1}.");
                 }
 
-                DeckEntry? existing = cards.FirstOrDefault(c =>
-                    c.Name.Equals(
-                        cardName,
-                        StringComparison.OrdinalIgnoreCase)
-                    &&
-                    c.Section.Equals(
-                        currentSection,
-                        StringComparison.OrdinalIgnoreCase));
-
-                if (existing != null)
+                cards.Add(new DeckEntry
                 {
-                    existing.Quantity += quantity;
-                }
-                else
-                {
-                    cards.Add(new DeckEntry
-                    {
-                        Name = cardName,
-                        Quantity = quantity,
-                        Section = currentSection
-                    });
-                }
+                    Name = cardName,
+                    CardId = cardId,
+                    OracleId = oracleId,
+                    SetCode = setCode,
+                    CollectorNumber = collectorNumber,
+                    Quantity = quantity,
+                    Section = currentSection
+                });
             }
 
-            if (cards.Count == 0)
-            {
-                throw new FormatException(
-                    "No cards were found in the deck list.");
-            }
-
-            return cards;
+            return DeckImportParser.ValidateAndCombine(cards);
         }
     }
 }

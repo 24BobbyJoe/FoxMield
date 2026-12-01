@@ -197,3 +197,151 @@
         font-size: 26px;
     }
 }
+.wide-stat {
+    grid-column: 1 / -1;
+}
+
+.layout-badge {
+    display: inline-block;
+    padding: 8px 14px;
+    margin-bottom: 16px;
+    background-color: #19191d;
+    border: 1px solid #e03547;
+    border-radius: 6px;
+    color: #ff6474;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.complete-card-name {
+    color: #9999a3;
+    font-size: 14px;
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+}
+
+.face-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border-top: 1px solid #3a3a40;
+}
+
+.face-control-label {
+    color: #9999a3;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.face-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.face-button {
+    flex: 1;
+    padding: 12px 16px;
+    border: 1px solid #3a3a40;
+    border-radius: 8px;
+    background-color: #19191d;
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+    .face-button:hover {
+        background-color: #35353a;
+        border-color: #e03547;
+    }
+
+    .face-button.active {
+        background-color: #922534;
+        border-color: #e03547;
+    }
+
+.flip-card-button {
+    padding: 12px 20px;
+    background-color: #922534;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+    .flip-card-button:hover {
+        background-color: #c92838;
+    }
+
+.face-counter {
+    text-align: center;
+    font-size: 12px;
+    color: #9999a3;
+}
+
+.related-cards-section {
+    margin-top: 28px;
+}
+
+    .related-cards-section h2 {
+        font-size: 22px;
+        margin-bottom: 16px;
+    }
+
+.related-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    margin-bottom: 10px;
+    background-color: #19191d;
+    border: 1px solid #35353a;
+    border-radius: 8px;
+    color: #ffffff;
+    text-decoration: none;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+    .related-card:hover {
+        background-color: #303036;
+        border-color: #e03547;
+        color: #ffffff;
+    }
+
+.related-card-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+    .related-card-details span {
+        font-size: 12px;
+        color: #9999a3;
+    }
+
+.related-card-component {
+    font-size: 12px;
+    color: #ff6474;
+    text-align: right;
+}
+
+@media (max-width: 768px) {
+    .face-buttons {
+        flex-direction: column;
+    }
+
+    .related-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

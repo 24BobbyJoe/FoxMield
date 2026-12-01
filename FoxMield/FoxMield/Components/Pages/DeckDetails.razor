@@ -40,6 +40,18 @@
                 <p class="deck-import-date">
                     Imported @deck.ImportedAt.ToLocalTime().ToString("MMMM d, yyyy")
                 </p>
+                
+                <a href="@($"/deck-export?deck={deck.Id}")"
+                   class="deck-export-action">
+                    Export Deck
+                </a>
+
+                <button class="delete-deck-button"
+                        @onclick="OpenDeleteConfirmation"
+                        disabled="@isDeleting">
+                    Delete Deck
+                </button>
+
             </div>
 
             <div class="deck-details-stats">
@@ -88,13 +100,13 @@
                 @foreach (DeckEntry commander in deck.Cards
                     .Where(c => c.Section == "Commander"))
                 {
-                    string? imageUrl = GetCommanderImage(commander.Name);
+                    string? imageUrl = GetCommanderImage(commander);
 
                     <div class="deck-commander-card">
 
                         @if (imageUrl != null)
                         {
-                            <a href="@GetCardUrl(commander.Name)"
+                            <a href="@GetCardUrl(commander)"
                                class="commander-image-link">
 
                                 <img src="@imageUrl"
@@ -117,7 +129,7 @@
                             <span class="deck-label">COMMANDER</span>
 
                             <h3>
-                                <a href="@GetCardUrl(commander.Name)"
+                                <a href="@GetCardUrl(commander)"
                                    class="deck-card-link">
                                     @commander.Name
                                 </a>
@@ -125,7 +137,15 @@
 
                             <p>Quantity: @commander.Quantity</p>
 
-                            @if (GetCard(commander.Name) is Card commanderData)
+                            @if (!string.IsNullOrWhiteSpace(commander.SetCode) && !string.IsNullOrWhiteSpace(commander.CollectorNumber))
+                            {
+                                <p class="deck-printing-label">
+                                    @commander.SetCode.ToUpperInvariant()
+                                    #@commander.CollectorNumber
+                                </p>
+                            }
+
+                            @if (GetCard(commander) is Card commanderData)
                             {
                                 <p>@commanderData.TypeLine</p>
 
@@ -280,7 +300,7 @@
 
                 @if (deck.Cards.Any(c =>
                     c.Section == "Main Deck" &&
-                    !cardDetails.ContainsKey(c.Name)))
+                    !cardDetails.ContainsKey(c)))
                 {
                     <p class="deck-chart-message">
                         Some cards could not be retrieved from Scryfall.
@@ -311,7 +331,7 @@
             {
                 List<DeckEntry> matchingCards = deck.Cards
                     .Where(c => c.Section == "Main Deck" &&
-                                GetPrimaryType(c.Name) == type)
+                                GetPrimaryType(c) == type)
                     .OrderBy(c => c.Name)
                     .ToList();
 
@@ -340,12 +360,23 @@
                                         @entry.Quantity x
                                     </span>
 
-                                    <a href="@GetCardUrl(entry.Name)"
+                                    <a href="@GetCardUrl(entry)"
                                        class="deck-card-link">
+
                                         @entry.Name
+
+                                        @if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                                             !string.IsNullOrWhiteSpace(entry.CollectorNumber))
+                                        {
+                                            <small class="deck-printing-label">
+                                                (@entry.SetCode.ToUpperInvariant()
+                                                #@entry.CollectorNumber)
+                                            </small>
+                                        }
+
                                     </a>
 
-                                    @if (GetCard(entry.Name) is Card cardInfo)
+                                    @if (GetCard(entry) is Card cardInfo)
                                     {
                                         <span class="deck-card-mana-value">
                                             MV @cardInfo.Cmc
@@ -370,8 +401,8 @@
         @foreach (var section in deck.Cards
             .Where(c => c.Section != "Commander" &&
                         c.Section != "Main Deck")
-                        .GroupBy(c => c.Section)
-                        .OrderBy(s => GetSectionOrder(s.Key)))
+            .GroupBy(c => c.Section)
+            .OrderBy(s => GetSectionOrder(s.Key)))
         {
             <section class="deck-cards-section">
 
@@ -395,9 +426,20 @@
                                 @entry.Quantity x
                             </span>
 
-                            <a href="@GetCardUrl(entry.Name)"
+                            <a href="@GetCardUrl(entry)"
                                class="deck-card-link">
+
                                 @entry.Name
+
+                                @if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                                     !string.IsNullOrWhiteSpace(entry.CollectorNumber))
+                                {
+                                    <small class="deck-printing-label">
+                                        (@entry.SetCode.ToUpperInvariant()
+                                        #@entry.CollectorNumber)
+                                    </small>
+                                }
+
                             </a>
 
                             <span class="deck-card-arrow"
@@ -415,18 +457,75 @@
     }
 </div>
 
+@if (showDeleteConfirmation && deck != null)
+{
+    <div class="delete-modal-overlay"
+         @onclick="CloseDeleteConfirmation">
+
+        <div class="delete-modal"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="delete-modal-title"
+             @onclick:stopPropagation="true">
+
+            <h2 id="delete-modal-title">
+                Delete Deck?
+            </h2>
+
+            <p>
+                Are you sure you want to delete
+                <strong>@deck.Name</strong>?
+            </p>
+
+            <p class="delete-warning">
+                This action is permanent and cannot be undone.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(deleteError))
+            {
+                <div class="delete-error">
+                    @deleteError
+                </div>
+            }
+
+            <div class="delete-modal-actions">
+
+                <button class="delete-cancel-button"
+                        @onclick="CloseDeleteConfirmation"
+                        disabled="@isDeleting">
+                    Cancel
+                </button>
+
+                <button class="delete-confirm-button"
+                        @onclick="DeleteDeck"
+                        disabled="@isDeleting">
+                    @(isDeleting ? "Deleting..." : "Delete Deck")
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
 @code {
     [Parameter]
     public Guid Id { get; set; }
 
     private Deck? deck;
 
-    private Dictionary<string, Card> cardDetails =
-        new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<DeckEntry, Card> cardDetails = new();
 
     private bool isLoadingCards = false;
 
     private string? cardLoadError;
+
+    private bool showDeleteConfirmation;
+
+    private bool isDeleting;
+
+    private string? deleteError;
 
     private static readonly string[] CardTypeOrder =
     {
@@ -437,13 +536,21 @@
         "Land",
         "Instant",
         "Sorcery",
+        "Battle",
+        "Double-Faced Cards",
+        "Adventure Cards",
+        "Split Cards",
+        "Room Cards",
+        "Meld Cards",
+        "Flip Cards",
         "Other"
     };
 
     protected override async Task OnParametersSetAsync()
     {
         var authState =
-            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
 
         string? userId = authState.User
             .FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -460,36 +567,24 @@
         cardLoadError = null;
 
         if (deck == null)
+        {
             return;
+        }
 
         isLoadingCards = true;
 
         try
         {
-            List<string> names = deck.Cards
-                .Select(c => c.Name)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            cardDetails = await ScryfallService
+                .GetDeckCardsAsync(deck.Cards);
 
-            List<Card> fetchedCards =
-                await ScryfallService.GetCardsByNames(names);
+            int missingEntries = deck.Cards.Count(entry =>
+                !cardDetails.ContainsKey(entry));
 
-            foreach (string name in names)
+            if (missingEntries > 0)
             {
-                Card? match = fetchedCards.FirstOrDefault(c =>
-                    c.Name.Equals(
-                        name,
-                        StringComparison.OrdinalIgnoreCase));
-
-                match ??= fetchedCards.FirstOrDefault(c =>
-                    c.Name.StartsWith(
-                        name + " //",
-                        StringComparison.OrdinalIgnoreCase));
-
-                if (match != null)
-                {
-                    cardDetails[name] = match;
-                }
+                cardLoadError =
+                    $"{missingEntries} card entries could not be retrieved from Scryfall.";
             }
         }
         catch (Exception ex) when (
@@ -506,31 +601,34 @@
         }
     }
 
-    private Card? GetCard(string name)
+    private Card? GetCard(DeckEntry entry)
     {
-        return cardDetails.TryGetValue(name, out Card? card)
+        return cardDetails.TryGetValue(entry, out Card? card)
             ? card
             : null;
     }
 
-    private string? GetCommanderImage(string name)
+    private string? GetCommanderImage(DeckEntry entry)
     {
-        Card? card = GetCard(name);
+        Card? card = GetCard(entry);
 
         if (card == null)
+        {
             return null;
+        }
 
         string[] preferredSizes =
         {
-            "large",
-            "normal",
-            "png",
-            "border_crop"
+        "large",
+        "normal",
+        "png",
+        "border_crop"
     };
 
         foreach (string size in preferredSizes)
         {
-            if (card.ImageUris.TryGetValue(size, out Uri? image))
+            if (card.ImageUris.TryGetValue(
+                size, out Uri? image))
             {
                 return image.ToString();
             }
@@ -547,34 +645,63 @@
             RegexOptions.IgnoreCase);
     }
 
-    private string GetPrimaryType(string cardName)
+    private string GetPrimaryType(DeckEntry entry)
     {
-        Card? card = GetCard(cardName);
+        Card? card = GetCard(entry);
 
         if (card == null)
+        {
             return "Other";
+        }
 
-        string typeLine = card.TypeLine;
+        string typeLine = card.Faces.Count > 0
+            ? card.Faces[0].TypeLine
+            : card.TypeLine;
 
-        if (HasType(typeLine, "Land"))
+        string primaryTypes = typeLine
+            .Split('—')[0]
+            .Trim();
+
+        if (HasType(primaryTypes, "Battle"))
+            return "Battle";
+
+        if (card.IsMeld)
+            return "Meld Cards";
+
+        if (card.IsRoom)
+            return "Room Cards";
+
+        if (card.IsAdventure)
+            return "Adventure Cards";
+
+        if (card.IsSplit)
+            return "Split Cards";
+
+        if (card.IsFlip)
+            return "Flip Cards";
+
+        if (card.IsDoubleFaced)
+            return "Double-Faced Cards";
+
+        if (HasType(primaryTypes, "Land"))
             return "Land";
 
-        if (HasType(typeLine, "Planeswalker"))
+        if (HasType(primaryTypes, "Planeswalker"))
             return "Planeswalker";
 
-        if (HasType(typeLine, "Creature"))
+        if (HasType(primaryTypes, "Creature"))
             return "Creature";
 
-        if (HasType(typeLine, "Artifact"))
+        if (HasType(primaryTypes, "Artifact"))
             return "Artifact";
 
-        if (HasType(typeLine, "Enchantment"))
+        if (HasType(primaryTypes, "Enchantment"))
             return "Enchantment";
 
-        if (HasType(typeLine, "Instant"))
+        if (HasType(primaryTypes, "Instant"))
             return "Instant";
 
-        if (HasType(typeLine, "Sorcery"))
+        if (HasType(primaryTypes, "Sorcery"))
             return "Sorcery";
 
         return "Other";
@@ -585,22 +712,37 @@
         int[] curve = new int[8];
 
         if (deck == null)
+        {
             return curve;
+        }
 
         foreach (DeckEntry entry in deck.Cards
             .Where(c => c.Section == "Main Deck"))
         {
-            Card? card = GetCard(entry.Name);
+            Card? card = GetCard(entry);
 
             if (card == null)
+            {
                 continue;
+            }
 
-            if (HasType(card.TypeLine, "Land"))
+            string typeLine = card.TypeLine;
+
+            if (card.IsDoubleFaced &&
+                card.Faces.Count > 0)
+            {
+                typeLine = card.Faces[0].TypeLine;
+            }
+
+            if (HasType(typeLine, "Land"))
+            {
                 continue;
+            }
 
             int manaValue = (int)Math.Min(
                 7,
-                Math.Max(0, Math.Floor(card.Cmc)));
+                Math.Max(0, Math.Floor(card.Cmc))
+            );
 
             curve[manaValue] += entry.Quantity;
         }
@@ -608,9 +750,23 @@
         return curve;
     }
 
-    private static string GetCardUrl(string cardName)
+    private string GetCardUrl(DeckEntry entry)
     {
-        return "/card/" + Uri.EscapeDataString(cardName);
+        Card? card = GetCard(entry);
+
+        if (card != null && card.Id != Guid.Empty)
+        {
+            return $"/card/id/{card.Id}";
+        }
+
+        if (entry.CardId.HasValue &&
+            entry.CardId.Value != Guid.Empty)
+        {
+            return $"/card/id/{entry.CardId.Value}";
+        }
+
+        return "/card?name=" +
+            Uri.EscapeDataString(entry.Name);
     }
 
     private static int GetSectionOrder(string section)
@@ -623,5 +779,72 @@
             "Companion" => 3,
             _ => 4
         };
+    }
+    private void OpenDeleteConfirmation()
+    {
+        deleteError = null;
+        showDeleteConfirmation = true;
+    }
+
+    private void CloseDeleteConfirmation()
+    {
+        if (isDeleting)
+        {
+            return;
+        }
+
+        showDeleteConfirmation = false;
+        deleteError = null;
+    }
+
+    private async Task DeleteDeck()
+    {
+        if (isDeleting || deck == null)
+        {
+            return;
+        }
+
+        isDeleting = true;
+        deleteError = null;
+
+        try
+        {
+            var authState = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+            string? userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            bool deleted = await DeckService.DeleteDeckAsync(
+                deck.Id,
+                userId
+            );
+
+            if (!deleted)
+            {
+                deleteError =
+                    "Unable to delete this deck. It may no longer exist.";
+                return;
+            }
+
+            showDeleteConfirmation = false;
+
+            Navigation.NavigateTo("/decks");
+        }
+        catch (Exception)
+        {
+            deleteError =
+                "An error occurred while deleting the deck.";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
     }
 }
