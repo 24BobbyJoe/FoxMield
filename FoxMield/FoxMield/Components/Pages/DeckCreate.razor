@@ -65,6 +65,12 @@
                     Search
                 </button>
 
+                <label>
+                    <input type="checkbox"
+                           @bind="showAllPrintings" />
+                    Show all printings
+                </label>
+
             </div>
 
             @if (isSearching)
@@ -86,6 +92,18 @@
                     <div>
 
                         <h3>@card.Name</h3>
+
+                        <p>
+                            @card.SetName
+                            (@card.SetCode.ToUpperInvariant()
+                            #@card.CollectorNumber)
+                        </p>
+
+                        <a href="@($"/card/id/{card.Id}")"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            View Card Information
+                        </a>
 
                         <p>@card.TypeLine</p>
 
@@ -139,6 +157,13 @@
 
                             <span class="card-name">
                                 @entry.Name
+                                @if (!string.IsNullOrWhiteSpace(entry.SetCode))
+                                {
+                                    <small>
+                                        (@entry.SetCode.ToUpperInvariant()
+                                        #@entry.CollectorNumber)
+                                    </small>
+                                }
                             </span>
 
                             <button @onclick="() => DecreaseQuantity(entry)">
@@ -180,6 +205,8 @@
     private bool isSaving;
 
     private List<Card> searchResults = new();
+    
+    private bool showAllPrintings;
 
     private readonly string[] sections =
     {
@@ -203,8 +230,16 @@
 
     private async Task SearchCard()
     {
-        if (string.IsNullOrWhiteSpace(searchName))
+        if (isSearching)
+        {
             return;
+        }
+
+        if (searchName.Trim().Length < 3)
+        {
+            errorMessage = "Enter at least 3 characters.";
+            return;
+        }
 
         errorMessage = "";
         isSearching = true;
@@ -212,11 +247,11 @@
 
         try
         {
-            searchResults = await ScryfallService
-                .GetCardsByNames(new List<string>
-                {
-                    searchName.Trim()
-                });
+            searchResults =
+                await ScryfallService.SearchSelectableCardsAsync(
+                    searchName,
+                    showAllPrintings
+                );
 
             if (searchResults.Count == 0)
             {
@@ -238,11 +273,18 @@
         errorMessage = "";
 
         DeckEntry? existingEntry = deck.Cards
-            .FirstOrDefault(c =>
-                c.Name.Equals(
-                    card.Name,
-                    StringComparison.OrdinalIgnoreCase)
-                && c.Section == sectionName);
+            .FirstOrDefault(entry =>
+                entry.Section == sectionName &&
+                (
+                    card.Id != Guid.Empty
+                        ? entry.CardId == card.Id
+                        : !entry.CardId.HasValue &&
+                          string.Equals(
+                              entry.Name,
+                              card.Name,
+                              StringComparison.OrdinalIgnoreCase)
+                )
+            );
 
         if (existingEntry != null)
         {
@@ -256,7 +298,14 @@
 
         deck.Cards.Add(new DeckEntry
         {
+            CardId = card.Id == Guid.Empty
+                ? null
+                : card.Id,
+
+            OracleId = card.OracleId,
             Name = card.Name,
+            SetCode = card.SetCode,
+            CollectorNumber = card.CollectorNumber,
             Quantity = 1,
             Section = sectionName
         });
@@ -292,7 +341,9 @@
         errorMessage = "";
 
         if (isSaving)
+        {
             return;
+        }
 
         if (string.IsNullOrWhiteSpace(deck.Name))
         {
@@ -312,29 +363,34 @@
         {
             if (savedDeckId == null)
             {
-                Deck savedDeck = await DeckService.CreateDeckAsync(deck.Name, deck.Cards, userId);
+                Deck savedDeck = await DeckService.CreateDeckAsync(
+                    deck.Name,
+                    deck.Cards,
+                    userId
+                );
 
                 savedDeckId = savedDeck.Id;
-
-                deck.Id = savedDeck.Id;
-                deck.ImportedAt = savedDeck.ImportedAt;
+                deck = savedDeck;
             }
-
-            deck.UserId = userId;
-            deck.Name = deck.Name.Trim();
-
-            bool updated = await DeckService.UpdateDeckAsync(
-                deck,
-                userId
-            );
-
-            if (!updated)
+            else
             {
-                errorMessage = "Unable to update deck.";
-                return;
+                bool updated = await DeckService.UpdateDeckAsync(
+                    deck,
+                    userId
+                );
+
+                if (!updated)
+                {
+                    errorMessage = "Unable to update deck.";
+                    return;
+                }
             }
 
             Navigation.NavigateTo($"/decks/{deck.Id}");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
         }
         catch (Exception)
         {

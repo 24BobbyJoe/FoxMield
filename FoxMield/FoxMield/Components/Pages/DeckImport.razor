@@ -178,8 +178,8 @@
 
                                 @foreach (var card in CommanderOptions)
                                 {
-                                    <option value="@card.Name">
-                                        @card.Name
+                                    <option value="@DeckImportParser.GetCardIdentity(card)">
+                                        @GetCardDisplayName(card)
                                     </option>
                                 }
 
@@ -202,8 +202,8 @@
 
                                 @foreach (var card in CommanderOptions)
                                 {
-                                    <option value="@card.Name">
-                                        @card.Name
+                                    <option value="@DeckImportParser.GetCardIdentity(card)">
+                                        @GetCardDisplayName(card)
                                     </option>
                                 }
 
@@ -382,6 +382,24 @@
         }
     }
 
+    private static string GetCardDisplayName(DeckEntry entry)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+            !string.IsNullOrWhiteSpace(entry.CollectorNumber))
+        {
+            return $"{entry.Name} " +
+                   $"({entry.SetCode.ToUpperInvariant()} " +
+                   $"#{entry.CollectorNumber})";
+        }
+
+        if (entry.CardId.HasValue)
+        {
+            return $"{entry.Name} ({entry.CardId.Value})";
+        }
+
+        return entry.Name;
+    }
+
     private async Task ImportDeck()
     {
         if (isImporting)
@@ -446,8 +464,6 @@
                 }
             }
 
-            string textToImport = BuildDeckText(cards);
-
             var authState =
                 await AuthenticationStateProvider
                     .GetAuthenticationStateAsync();
@@ -461,9 +477,9 @@
                 return;
             }
 
-            Deck importedDeck = await DeckService.ImportDeckAsync(
+            Deck importedDeck = await DeckService.CreateDeckAsync(
                 deckName.Trim(),
-                textToImport,
+                cards,
                 userId
             );
 
@@ -485,6 +501,10 @@
             errorMessage =
                 "You must be logged in to import a deck.";
         }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
         catch (Exception)
         {
             errorMessage =
@@ -498,19 +518,34 @@
 
     private static void PromoteCommander(
         List<DeckEntry> cards,
-        string name)
+        string identity)
     {
-        DeckEntry? entry = cards.FirstOrDefault(c =>
-            c.Section == "Main Deck" &&
-            c.Name.Equals(
-                name,
-                StringComparison.OrdinalIgnoreCase));
+        DeckEntry? entry = cards.FirstOrDefault(card =>
+            card.Section == "Main Deck" &&
+            DeckImportParser.GetCardIdentity(card) == identity);
 
         if (entry == null || entry.Quantity < 1)
         {
             throw new FormatException(
-                $"Could not find commander: {name}");
+                "Could not find the selected commander.");
         }
+
+        DeckEntry commander = new DeckEntry
+        {
+            CardId = entry.CardId,
+
+            OracleId = entry.OracleId,
+
+            Name = entry.Name,
+
+            SetCode = entry.SetCode,
+
+            CollectorNumber = entry.CollectorNumber,
+
+            Quantity = 1,
+
+            Section = "Commander"
+        };
 
         entry.Quantity--;
 
@@ -519,12 +554,7 @@
             cards.Remove(entry);
         }
 
-        cards.Add(new DeckEntry
-        {
-            Name = entry.Name,
-            Quantity = 1,
-            Section = "Commander"
-        });
+        cards.Add(commander);
     }
 
     private static string BuildDeckText(

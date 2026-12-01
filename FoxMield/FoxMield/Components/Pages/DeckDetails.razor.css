@@ -584,3 +584,126 @@
         outline: 2px solid #e03547;
         outline-offset: 4px;
     }
+
+.deck-printing-label {
+    display: inline-block;
+    margin-left: 6px;
+    color: #9999a3;
+    font-size: 12px;
+    font-weight: 400;
+}
+.delete-deck-button {
+    padding: 10px 20px;
+    background-color: transparent;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    color: #ff6474;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+    .delete-deck-button:hover {
+        background-color: #922534;
+        color: white;
+    }
+
+.delete-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(4px);
+}
+
+.delete-modal {
+    width: 100%;
+    max-width: 450px;
+    padding: 28px;
+    background-color: #242428;
+    border: 1px solid #45454b;
+    border-radius: 14px;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.45);
+    color: white;
+}
+
+    .delete-modal h2 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        font-size: 24px;
+    }
+
+    .delete-modal p {
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+.delete-warning {
+    color: #ff6474;
+    font-size: 14px;
+}
+
+.delete-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.delete-cancel-button,
+.delete-confirm-button {
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.delete-cancel-button {
+    background-color: #35353a;
+    border: 1px solid #45454b;
+    color: white;
+}
+
+    .delete-cancel-button:hover {
+        background-color: #45454b;
+    }
+
+.delete-confirm-button {
+    background-color: #b92335;
+    border: 1px solid #e03547;
+    color: white;
+}
+
+    .delete-confirm-button:hover {
+        background-color: #e03547;
+    }
+
+.delete-modal button:disabled,
+.delete-deck-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.delete-error {
+    padding: 12px;
+    margin-top: 15px;
+    background-color: rgba(224, 53, 71, 0.12);
+    border: 1px solid #e03547;
+    border-radius: 6px;
+    color: #ff6474;
+}
+
+@media (max-width: 500px) {
+    .delete-modal-actions {
+        flex-direction: column-reverse;
+    }
+
+        .delete-modal-actions button {
+            width: 100%;
+        }
+}

@@ -68,16 +68,16 @@
             <h2>Add Cards</h2>
 
             <p class="editor-hint">
-                Enter an exact Magic card name.
-                Card search will be added next.
+                Search for a Magic card and select the
+                desired result before adding it to your deck.
             </p>
 
             <div class="editor-add-form">
 
                 <input type="text"
                        placeholder="Card name (e.g. Sol Ring)"
-                       @bind="newCardName"
-                       @bind:event="oninput" />
+                       value="@newCardName"
+                       @oninput="OnSearchNameChanged" />
                        
                 <button type="button"
                         class="editor-search-button"
@@ -108,6 +108,21 @@
                 </button>
 
             </div>
+
+            <label class="printing-toggle">
+                <input type="checkbox"
+                       @bind="showAllPrintings" />
+                Show all printings
+            </label>
+
+            @if (selectedCard != null)
+            {
+                <p class="editor-selected-card">
+                    Selected: @selectedCard.Name
+                    (@selectedCard.SetCode.ToUpperInvariant()
+                    #@selectedCard.CollectorNumber)
+                </p>
+            }
             
             @if (!string.IsNullOrWhiteSpace(searchMessage))
             {
@@ -116,15 +131,50 @@
 
             @if (searchResults.Count > 0)
             {
-                <div class="editor-search-results">
-                    @foreach (string name in searchResults)
+                <div class="editor-card-search-results">
+
+                    @foreach (Card result in searchResults)
                     {
-                        <button type="button"
-                                @key="name"
-                                @onclick="() => SelectCard(name)">
-                            @name
-                        </button>
+                        <div class="editor-search-card" @key="result.Id">
+
+                            @if (result.ImageUris.TryGetValue(
+                                "normal", out var image))
+                            {
+                                <img src="@image.ToString()"
+                                     alt="@result.Name" />
+                            }
+
+                            <div class="editor-search-card-details">
+
+                                <strong>@result.Name</strong>
+
+                                <span>@result.TypeLine</span>
+
+                                <span>
+                                    @result.SetName
+                                </span>
+
+                                <span>
+                                    @result.SetCode.ToUpperInvariant()
+                                    #@result.CollectorNumber
+                                </span>
+
+                                <a href="@($"/card/id/{result.Id}")"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    View Card Information
+                                </a>
+
+                                <button type="button"
+                                        @onclick="() => SelectCard(result)">
+                                    Select Card
+                                </button>
+
+                            </div>
+
+                        </div>
                     }
+
                 </div>
             }
 
@@ -161,9 +211,17 @@
                             <div class="editor-card-row" @key="entry">
 
                                 <div class="editor-card-name">
-                                    <a href="@GetCardUrl(entry.Name)">
+                                    <a href="@GetCardUrl(entry)">
                                         @entry.Name
                                     </a>
+
+                                    @if (!string.IsNullOrWhiteSpace(entry.SetCode))
+                                    {
+                                        <small class="editor-printing-label">
+                                            @entry.SetCode.ToUpperInvariant()
+                                            #@entry.CollectorNumber
+                                        </small>
+                                    }
                                 </div>
 
                                 <div class="editor-card-controls">
@@ -276,7 +334,11 @@
             .Where(c => c.Section == "Commander")
             .Sum(c => c.Quantity);
             
-    private List<string> searchResults = new();
+    private List<Card> searchResults = new();
+
+    private Card? selectedCard;
+
+    private bool showAllPrintings;
     private string? searchMessage;
     private bool isSearching = false;
 
@@ -288,6 +350,7 @@
         }
 
         searchResults.Clear();
+        selectedCard = null;
         searchMessage = null;
 
         if (newCardName.Trim().Length < 3)
@@ -300,8 +363,11 @@
 
         try
         {
-            searchResults = await ScryfallService
-                .SearchCardNamesAsync(newCardName);
+            searchResults =
+                await ScryfallService.SearchSelectableCardsAsync(
+                    newCardName,
+                    showAllPrintings
+                );
 
             if (searchResults.Count == 0)
             {
@@ -311,7 +377,8 @@
         catch (HttpRequestException ex)
         {
             searchMessage =
-                ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+                ex.StatusCode ==
+                System.Net.HttpStatusCode.TooManyRequests
                     ? "Scryfall is rate limiting requests. Try again later."
                     : "Unable to search Scryfall right now.";
         }
@@ -325,9 +392,94 @@
         }
     }
 
-    private void SelectCard(string name)
+    private void SelectCard(Card card)
     {
-        newCardName = name;
+        selectedCard = card;
+        newCardName = card.Name;
+        searchResults.Clear();
+        searchMessage = null;
+    }
+    private static DeckEntry CopyEntry(
+    DeckEntry entry,
+    string? section = null,
+    int? quantity = null)
+    {
+        return new DeckEntry
+        {
+            CardId = entry.CardId,
+            OracleId = entry.OracleId,
+            Name = entry.Name,
+            SetCode = entry.SetCode,
+            CollectorNumber = entry.CollectorNumber,
+            Quantity = quantity ?? entry.Quantity,
+            Section = section ?? entry.Section
+        };
+    }
+
+    private static DeckEntry CreateEntry(
+        Card card,
+        string section,
+        int quantity)
+    {
+        return new DeckEntry
+        {
+            CardId = card.Id == Guid.Empty
+                ? null
+                : card.Id,
+
+            OracleId = card.OracleId,
+            Name = card.Name,
+            SetCode = card.SetCode,
+            CollectorNumber = card.CollectorNumber,
+            Quantity = quantity,
+            Section = section
+        };
+    }
+
+    private static bool SameCard(
+        DeckEntry first,
+        DeckEntry second)
+    {
+        if (first.CardId.HasValue ||
+            second.CardId.HasValue)
+        {
+            return first.CardId.HasValue &&
+                   second.CardId.HasValue &&
+                   first.CardId == second.CardId;
+        }
+
+        bool firstHasPrinting =
+            !string.IsNullOrWhiteSpace(first.SetCode) &&
+            !string.IsNullOrWhiteSpace(first.CollectorNumber);
+
+        bool secondHasPrinting =
+            !string.IsNullOrWhiteSpace(second.SetCode) &&
+            !string.IsNullOrWhiteSpace(second.CollectorNumber);
+
+        if (firstHasPrinting || secondHasPrinting)
+        {
+            return firstHasPrinting &&
+                   secondHasPrinting &&
+                   string.Equals(
+                       first.SetCode,
+                       second.SetCode,
+                       StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(
+                       first.CollectorNumber,
+                       second.CollectorNumber,
+                       StringComparison.OrdinalIgnoreCase);
+        }
+
+        return string.Equals(
+            first.Name,
+            second.Name,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnSearchNameChanged(ChangeEventArgs args)
+    {
+        newCardName = args.Value?.ToString() ?? "";
+        selectedCard = null;
         searchResults.Clear();
         searchMessage = null;
     }
@@ -360,12 +512,7 @@
             }
 
             workingCards = deck.Cards
-                .Select(c => new DeckEntry
-                {
-                    Name = c.Name,
-                    Quantity = c.Quantity,
-                    Section = c.Section
-                })
+                .Select(entry => CopyEntry(entry))
                 .ToList();
         }
         catch (Exception)
@@ -382,25 +529,33 @@
     {
         errorMessage = null;
 
-        string name = newCardName.Trim();
-
-        if (string.IsNullOrWhiteSpace(name))
+        if (selectedCard == null)
         {
-            errorMessage = "Please enter a card name.";
+            errorMessage =
+                "Search for and select a card first.";
             return;
         }
 
-        if (newCardQuantity < 1 || newCardQuantity > 99)
+        if (newCardQuantity < 1 ||
+            newCardQuantity > 99)
         {
-            errorMessage = "Quantity must be between 1 and 99.";
+            errorMessage =
+                "Quantity must be between 1 and 99.";
             return;
         }
+
+        DeckEntry newEntry = CreateEntry(
+            selectedCard,
+            newCardSection,
+            newCardQuantity
+        );
 
         if (newCardSection == "Commander")
         {
             if (newCardQuantity != 1)
             {
-                errorMessage = "Commanders must have quantity 1.";
+                errorMessage =
+                    "Commanders must have quantity 1.";
                 return;
             }
 
@@ -411,19 +566,31 @@
                 return;
             }
 
-            if (workingCards.Any(c =>
-                c.Section == "Commander" &&
-                c.Name.Equals(name,
-                    StringComparison.OrdinalIgnoreCase)))
+            if (workingCards.Any(entry =>
+                entry.Section == "Commander" &&
+                (
+                    SameCard(entry, newEntry) ||
+                    (
+                        entry.OracleId.HasValue &&
+                        newEntry.OracleId.HasValue &&
+                        entry.OracleId == newEntry.OracleId
+                    ) ||
+                    string.Equals(
+                        entry.Name,
+                        newEntry.Name,
+                        StringComparison.OrdinalIgnoreCase)
+                )))
             {
-                errorMessage = "This card is already a commander.";
+                errorMessage =
+                    "This card is already a commander.";
                 return;
             }
         }
 
-        DeckEntry? existing = workingCards.FirstOrDefault(c =>
-            c.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
-            c.Section == newCardSection);
+        DeckEntry? existing = workingCards
+            .FirstOrDefault(entry =>
+                entry.Section == newCardSection &&
+                SameCard(entry, newEntry));
 
         if (existing != null)
         {
@@ -431,16 +598,14 @@
         }
         else
         {
-            workingCards.Add(new DeckEntry
-            {
-                Name = name,
-                Quantity = newCardQuantity,
-                Section = newCardSection
-            });
+            workingCards.Add(newEntry);
         }
 
+        selectedCard = null;
         newCardName = "";
         newCardQuantity = 1;
+        searchResults.Clear();
+        searchMessage = null;
     }
 
     private void IncreaseQuantity(DeckEntry entry)
@@ -484,30 +649,40 @@
             return;
         }
 
-        if (workingCards.Any(c =>
-            c.Section == "Commander" &&
-            c.Name.Equals(entry.Name,
-                StringComparison.OrdinalIgnoreCase)))
+        if (workingCards.Any(card =>
+            card.Section == "Commander" &&
+            (
+                SameCard(card, entry) ||
+                (
+                    card.OracleId.HasValue &&
+                    entry.OracleId.HasValue &&
+                    card.OracleId == entry.OracleId
+                ) ||
+                string.Equals(
+                    card.Name,
+                    entry.Name,
+                    StringComparison.OrdinalIgnoreCase)
+            )))
         {
-            errorMessage = "This card is already a commander.";
+            errorMessage =
+                "This card is already a commander.";
             return;
         }
 
-        string name = entry.Name;
+        DeckEntry commander = CopyEntry(
+            entry,
+            "Commander",
+            1
+        );
 
         entry.Quantity--;
 
-        if (entry.Quantity == 0)
+        if (entry.Quantity <= 0)
         {
             workingCards.Remove(entry);
         }
 
-        workingCards.Add(new DeckEntry
-        {
-            Name = name,
-            Quantity = 1,
-            Section = "Commander"
-        });
+        workingCards.Add(commander);
     }
 
     private void MoveToMainDeck(DeckEntry commander)
@@ -516,23 +691,20 @@
 
         workingCards.Remove(commander);
 
-        DeckEntry? existing = workingCards.FirstOrDefault(c =>
-            c.Section == "Main Deck" &&
-            c.Name.Equals(commander.Name,
-                StringComparison.OrdinalIgnoreCase));
+        DeckEntry? existing = workingCards
+            .FirstOrDefault(entry =>
+                entry.Section == "Main Deck" &&
+                SameCard(entry, commander));
 
         if (existing != null)
         {
-            existing.Quantity++;
+            existing.Quantity += commander.Quantity;
         }
         else
         {
-            workingCards.Add(new DeckEntry
-            {
-                Name = commander.Name,
-                Quantity = 1,
-                Section = "Main Deck"
-            });
+            workingCards.Add(
+                CopyEntry(commander, "Main Deck")
+            );
         }
     }
 
@@ -550,12 +722,7 @@
         try
         {
             List<DeckEntry> updatedCards = workingCards
-                .Select(c => new DeckEntry
-                {
-                    Name = c.Name,
-                    Quantity = c.Quantity,
-                    Section = c.Section
-                })
+                .Select(entry => CopyEntry(entry))
                 .ToList();
 
             bool saved = await DeckService.SaveDeckChangesAsync(
@@ -586,8 +753,15 @@
         }
     }
 
-    private static string GetCardUrl(string name)
+    private static string GetCardUrl(DeckEntry entry)
     {
-        return "/card/" + Uri.EscapeDataString(name);
+        if (entry.CardId.HasValue &&
+            entry.CardId.Value != Guid.Empty)
+        {
+            return $"/card/id/{entry.CardId.Value}";
+        }
+
+        return "/card?name=" +
+            Uri.EscapeDataString(entry.Name);
     }
 }

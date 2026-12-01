@@ -103,6 +103,18 @@
                     JSON (.json)
                 </option>
 
+                <option value="@DeckExportFormat.PlainTextWithPrintings">
+                    Plain Text — With Printings (.txt)
+                </option>
+
+                <option value="@DeckExportFormat.CsvWithPrintings">
+                    CSV — With Printings (.csv)
+                </option>
+
+                <option value="@DeckExportFormat.JsonWithPrintings">
+                    JSON — With Printings (.json)
+                </option>
+
             </select>
 
             <p class="export-format-description">
@@ -239,13 +251,22 @@
         return selectedFormat switch
         {
             DeckExportFormat.PlainText =>
-                "A readable decklist with card quantities and sections, compatible with the FoxMield text importer.",
+                "A readable decklist containing card names, quantities and sections.",
 
             DeckExportFormat.Csv =>
-                "A spreadsheet-friendly file containing each card's section, quantity, and name.",
+                "A spreadsheet-friendly file containing card names, quantities and sections.",
 
             DeckExportFormat.Json =>
-                "A structured file containing the deck name, import date, and complete card list.",
+                "A structured file containing the deck name, import date and card list.",
+
+            DeckExportFormat.PlainTextWithPrintings =>
+                "A readable decklist that preserves known card printings and artwork using Scryfall IDs.",
+
+            DeckExportFormat.CsvWithPrintings =>
+                "A spreadsheet-friendly file containing card information, set codes, collector numbers and Scryfall IDs.",
+
+            DeckExportFormat.JsonWithPrintings =>
+                "A structured deck file preserving known exact card printings and artwork. Recommended for FoxMield backups.",
 
             _ => ""
         };
