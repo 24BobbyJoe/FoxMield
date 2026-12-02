@@ -10,6 +10,7 @@
 @using System.Diagnostics
 
 @inject DeckService DeckService
+@inject UserPreferencesService PreferencesService
 @inject ScryfallService ScryfallService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
@@ -646,6 +647,27 @@
             {
                 Navigation.NavigateTo("/login");
                 return;
+            }
+
+            try
+            {
+                UserPreferences savedPreferences =
+                    await PreferencesService.GetPreferencesAsync(userId);
+
+                showImageView = string.Equals(
+                    savedPreferences.DefaultDeckView,
+                    "image",
+                    StringComparison.OrdinalIgnoreCase
+                );
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(
+                    ex,
+                    "Unable to load default deck view preference."
+                );
+
+                showImageView = false;
             }
 
             operationTimer.Restart();

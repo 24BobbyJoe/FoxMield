@@ -197,3 +197,103 @@
         width: 100%;
     }
 }
+
+.deck-export-page {
+    --export-accent: var(--fx-accent, #e03547);
+    --export-action: color-mix(in srgb, var(--export-accent) 68%, #15151a);
+    --export-action-hover: color-mix(in srgb, var(--export-accent) 82%, #15151a);
+    --export-accent-text: color-mix(in srgb, var(--export-accent) 65%, var(--fx-text, #f5f5f5));
+    color: var(--fx-text, #f5f5f5);
+}
+
+.export-header h1,
+.export-panel h2 {
+    color: var(--fx-heading, #ffffff);
+}
+
+.export-header p,
+.export-description,
+.export-format-description,
+.export-deck-info,
+.export-preview-header span,
+.export-empty p {
+    color: var(--fx-muted, #b8b8bf);
+}
+
+.export-back-link {
+    color: var(--export-accent-text);
+}
+
+    .export-back-link:hover {
+        color: var(--fx-heading, #ffffff);
+    }
+
+.export-panel {
+    background-color: var(--fx-panel, #242428);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+.export-select {
+    background-color: var(--fx-input, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .export-select:focus {
+        outline: 2px solid var(--export-accent);
+        outline-offset: 1px;
+        border-color: var(--export-accent);
+    }
+
+.export-preview {
+    background-color: var(--fx-input, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+.export-copy-button {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .export-copy-button:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--export-accent);
+        color: var(--fx-heading, #ffffff);
+    }
+
+.export-download-button {
+    background-color: var(--export-action);
+    border-color: var(--export-action);
+    color: #ffffff;
+}
+
+    .export-download-button:hover {
+        background-color: var(--export-action-hover);
+        border-color: var(--export-accent);
+        color: #ffffff;
+    }
+
+    .export-copy-button:focus-visible,
+    .export-download-button:focus-visible,
+    .export-select:focus-visible,
+    .export-back-link:focus-visible {
+        outline-color: var(--export-accent);
+    }
+
+.export-status {
+    color: color-mix(in srgb, #22c55e 68%, var(--fx-text, #f5f5f5));
+}
+
+.export-error {
+    background-color: color-mix(in srgb, #dc3545 10%, var(--fx-panel, #242428));
+    border-color: #dc3545;
+    color: var(--fx-text, #f5f5f5);
+}
+
+.export-empty {
+    background-color: var(--fx-panel, #242428);
+    color: var(--fx-text, #f5f5f5);
+}

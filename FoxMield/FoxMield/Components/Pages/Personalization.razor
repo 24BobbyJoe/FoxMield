@@ -1,0 +1,487 @@
+﻿@page "/settings/personalization"
+@rendermode InteractiveServer
+
+@using System.Security.Claims
+@using System.Text.RegularExpressions
+@using FoxMield.Components.Models
+@using FoxMield.Components.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.JSInterop
+
+@inject UserPreferencesService PreferencesService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Personalization | FoxMield</PageTitle>
+
+<div class="personalization-page">
+
+    <div class="settings-header">
+        <h1>Personalization</h1>
+        <p>Customize how FoxMield looks and behaves.</p>
+    </div>
+
+    @if (isLoading)
+    {
+        <p>Loading preferences...</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(loadError))
+    {
+        <div class="settings-error">@loadError</div>
+    }
+    else
+    {
+        <section class="settings-panel">
+
+            <h2>Accent Color</h2>
+
+            <p class="settings-description">
+                Choose the primary accent color for FoxMield.
+            </p>
+
+            <div class="accent-presets">
+
+                @foreach (var preset in ColorPresets)
+                {
+                    <button type="button"
+                            class="accent-preset @(preferences.AccentColor == preset.Color ? "selected" : "")"
+                            @onclick="() => SetAccent(preset.Color)">
+
+                        <span class="accent-swatch"
+                              style="@($"background-color: {preset.Color}")">
+                        </span>
+
+                        <span>@preset.Name</span>
+
+                    </button>
+                }
+
+            </div>
+
+            <div class="custom-color-section">
+
+                <h3>Custom Color</h3>
+
+                <div class="custom-color-controls">
+
+                    <input type="color"
+                           class="custom-color-picker"
+                           @bind="customColor"
+                           @bind:event="oninput" />
+
+                    <input type="text"
+                           class="custom-color-input"
+                           maxlength="7"
+                           placeholder="#e03547"
+                           @bind="customColor" />
+
+                    <button type="button"
+                            class="settings-secondary-button"
+                            @onclick="ApplyCustomColor">
+                        Apply Color
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="accent-preview">
+
+                <span>Selected Color</span>
+
+                <span class="accent-preview-color"
+                      style="@($"background-color: {preferences.AccentColor}")">
+                </span>
+
+                <strong>@preferences.AccentColor</strong>
+
+            </div>
+
+        </section>
+
+        <section class="settings-panel">
+
+            <h2>Appearance</h2>
+
+            <p class="settings-description">
+                Choose between dark and light mode.
+            </p>
+
+            <div class="settings-choice-grid">
+
+                <button type="button"
+                        class="settings-choice @(preferences.Theme == "dark" ? "selected" : "")"
+                        @onclick='() => preferences.Theme = "dark"'>
+
+                    <div class="theme-preview dark-preview">
+                        <div></div>
+                        <div></div>
+                        <div></div>
+                    </div>
+
+                    <strong>Dark Mode</strong>
+
+                </button>
+
+                <button type="button"
+                        class="settings-choice @(preferences.Theme == "light" ? "selected" : "")"
+                        @onclick='() => preferences.Theme = "light"'>
+
+                    <div class="theme-preview light-preview">
+                        <div></div>
+                        <div></div>
+                        <div></div>
+                    </div>
+
+                    <strong>Light Mode</strong>
+
+                </button>
+
+            </div>
+
+        </section>
+
+        <section class="settings-panel">
+
+            <h2>Default Deck View</h2>
+
+            <p class="settings-description">
+                Choose how cards are displayed when opening a deck.
+            </p>
+
+            <div class="settings-choice-grid">
+
+                <button type="button"
+                        class="settings-choice @(preferences.DefaultDeckView == "list" ? "selected" : "")"
+                        @onclick='() => preferences.DefaultDeckView = "list"'>
+
+                    <span class="choice-icon">☰</span>
+
+                    <strong>List View</strong>
+
+                    <span>Display cards as organized rows.</span>
+
+                </button>
+
+                <button type="button"
+                        class="settings-choice @(preferences.DefaultDeckView == "image" ? "selected" : "")"
+                        @onclick='() => preferences.DefaultDeckView = "image"'>
+
+                    <span class="choice-icon">▦</span>
+
+                    <strong>Image View</strong>
+
+                    <span>Display cards using their artwork.</span>
+
+                </button>
+
+            </div>
+
+        </section>
+
+        <section class="settings-panel">
+
+            <h2>Card Hover Popup</h2>
+
+            <p class="settings-description">
+                Choose where card previews appear when hovering
+                over card names.
+            </p>
+
+            <div class="popup-position-info">
+
+                <div>
+                    <strong>Current Position</strong>
+
+                    <p>
+                        @(preferences.HoverPopupPosition == "custom"
+                            ? "Custom Position"
+                            : "Default — Right Side")
+                    </p>
+                </div>
+
+                <button type="button"
+                        class="settings-primary-button"
+                        @onclick="OpenPositionEditor">
+                    Set Popup Position
+                </button>
+
+            </div>
+
+            <button type="button"
+                    class="settings-secondary-button"
+                    @onclick="ResetPopupPosition">
+                Reset to Default
+            </button>
+
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(statusMessage))
+        {
+            <div class="settings-status" role="status">
+                @statusMessage
+            </div>
+        }
+
+        <div class="settings-actions">
+
+            <button type="button"
+                    class="settings-save-button"
+                    disabled="@isSaving"
+                    @onclick="SavePreferences">
+
+                @(isSaving ? "Saving..." : "Save Settings")
+
+            </button>
+
+        </div>
+    }
+
+</div>
+
+@if (isPositionEditing)
+{
+    <div class="popup-placement-overlay">
+
+        <div class="popup-placement-toolbar">
+
+            <div>
+                <h2>Set Card Preview Position</h2>
+
+                <p>
+                    Drag the outlined card to where you want
+                    previews to appear.
+                </p>
+            </div>
+
+            <div class="popup-placement-actions">
+
+                <button type="button"
+                        @onclick="CancelPositionEditor">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        class="confirm-position-button"
+                        @onclick="ConfirmPosition">
+                    Confirm Position
+                </button>
+
+            </div>
+
+        </div>
+
+        <div id="popup-drag-target"
+             class="popup-placement-outline">
+
+            <div class="popup-outline-content">
+
+                <span>Card Preview</span>
+
+                <strong>Drag to Position</strong>
+
+                <span class="popup-outline-icon">✥</span>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+@code {
+
+    private UserPreferences preferences = new();
+
+    private string? userId;
+    private string? loadError;
+    private string? statusMessage;
+
+    private string customColor = "#e03547";
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool isPositionEditing;
+    private bool initializePositionEditor;
+
+    private static readonly (string Name, string Color)[] ColorPresets =
+    {
+        ("Red", "#e03547"),
+        ("Blue", "#3b82f6"),
+        ("Green", "#22c55e"),
+        ("Purple", "#a855f7"),
+        ("Orange", "#f59e0b"),
+        ("Pink", "#ec4899")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authState = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+            userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            preferences = await PreferencesService
+                .GetPreferencesAsync(userId);
+
+            customColor = preferences.AccentColor;
+        }
+        catch (Exception)
+        {
+            loadError = "Unable to load your preferences.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SetAccent(string color)
+    {
+        preferences.AccentColor = color;
+        customColor = color;
+        statusMessage = null;
+    }
+
+    private void ApplyCustomColor()
+    {
+        if (!Regex.IsMatch(
+            customColor,
+            "^#[0-9a-fA-F]{6}$"))
+        {
+            statusMessage = "Enter a valid hex color.";
+            return;
+        }
+
+        preferences.AccentColor = customColor.ToLowerInvariant();
+        statusMessage = null;
+    }
+
+    private async Task SavePreferences()
+    {
+        if (isSaving || string.IsNullOrWhiteSpace(userId))
+            return;
+
+        isSaving = true;
+        statusMessage = null;
+
+        try
+        {
+            bool saved = await PreferencesService
+                .SavePreferencesAsync(userId, preferences);
+            
+            if (saved)
+            {
+                await JS.InvokeVoidAsync(
+                    "foxMieldPreferences.applyAppearance",
+                    preferences.AccentColor,
+                    preferences.Theme
+                );
+
+                await JS.InvokeVoidAsync(
+                    "foxMieldPreferences.applyPopupPosition",
+                    preferences.HoverPopupPosition,
+                    preferences.HoverPopupXPercent,
+                    preferences.HoverPopupYPercent
+                );
+
+                statusMessage = "Preferences saved successfully!";
+            }
+            else
+            {
+                statusMessage = "Unable to save your preferences.";
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            statusMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            statusMessage = "An error occurred while saving.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void OpenPositionEditor()
+    {
+        isPositionEditing = true;
+        initializePositionEditor = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (isPositionEditing && initializePositionEditor)
+        {
+            initializePositionEditor = false;
+
+            await JS.InvokeVoidAsync(
+                "foxMieldPreferences.initialize",
+                "popup-drag-target",
+                preferences.HoverPopupPosition == "custom",
+                preferences.HoverPopupXPercent ?? 0,
+                preferences.HoverPopupYPercent ?? 50
+            );
+        }
+    }
+
+    private async Task ConfirmPosition()
+    {
+        PopupCoordinates coordinates =
+            await JS.InvokeAsync<PopupCoordinates>(
+                "foxMieldPreferences.read",
+                "popup-drag-target"
+            );
+
+        preferences.HoverPopupPosition = "custom";
+        preferences.HoverPopupXPercent = coordinates.X;
+        preferences.HoverPopupYPercent = coordinates.Y;
+
+        await JS.InvokeVoidAsync(
+            "foxMieldPreferences.dispose",
+            "popup-drag-target"
+        );
+
+        isPositionEditing = false;
+
+        await SavePreferences();
+    }
+
+    private async Task CancelPositionEditor()
+    {
+        await JS.InvokeVoidAsync(
+            "foxMieldPreferences.dispose",
+            "popup-drag-target"
+        );
+
+        isPositionEditing = false;
+    }
+
+    private async Task ResetPopupPosition()
+    {
+        preferences.HoverPopupPosition = "right";
+        preferences.HoverPopupXPercent = null;
+        preferences.HoverPopupYPercent = null;
+
+        await SavePreferences();
+    }
+
+    private class PopupCoordinates
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+    }
+}

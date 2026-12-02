@@ -96,3 +96,25 @@
         transition: none;
     }
 }
+
+.card-image-link:hover {
+    box-shadow: 0 5px 20px color-mix( in srgb, var(--fx-accent, #e03547) 35%, transparent );
+}
+
+.card-image-link:focus-visible {
+    outline-color: var(--fx-accent, #e03547);
+}
+
+.card-image-quantity {
+    border-color: var(--fx-accent, #e03547);
+}
+
+.card-image-printing {
+    color: var(--fx-muted, #b8b8bf);
+}
+
+.card-image-placeholder {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
