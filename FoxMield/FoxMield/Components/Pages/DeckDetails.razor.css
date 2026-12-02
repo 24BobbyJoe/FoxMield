@@ -707,3 +707,140 @@
             width: 100%;
         }
 }
+
+/* Combo Analysis */
+
+.combo-analysis {
+    margin-top: 30px;
+}
+
+.combo-section {
+    margin-bottom: 30px;
+}
+
+.combo-section-title {
+    font-size: 22px;
+    margin-bottom: 15px;
+}
+
+.combo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+}
+
+.combo-card {
+    background: #20242c;
+    border: 1px solid #383e49;
+    border-left: 4px solid #7047b8;
+    border-radius: 10px;
+    padding: 18px;
+}
+
+    .combo-card.included {
+        border-left-color: #4caf50;
+    }
+
+    .combo-card.almost-included {
+        border-left-color: #e5a93d;
+    }
+
+.combo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.combo-card-count {
+    background: #303641;
+    color: #d4d7dd;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.combo-card-images {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin: 15px 0;
+}
+
+.combo-card-image {
+    width: 110px;
+    border-radius: 6px;
+    transition: transform 0.2s;
+}
+
+    .combo-card-image:hover {
+        transform: scale(1.08);
+    }
+
+    .combo-card-image.missing {
+        opacity: 0.5;
+        outline: 2px solid #e5a93d;
+    }
+
+.combo-outcomes {
+    background: #181c23;
+    border-radius: 6px;
+    padding: 12px;
+    margin: 12px 0;
+    color: #81c784;
+}
+
+.combo-missing-cards {
+    color: #e5a93d;
+    margin: 12px 0;
+}
+
+.combo-mana {
+    color: #b7bdc8;
+    font-size: 14px;
+    margin: 10px 0;
+}
+
+.combo-prerequisites {
+    background: #181c23;
+    border-radius: 6px;
+    padding: 12px;
+    margin: 12px 0;
+}
+
+.combo-steps {
+    border-top: 1px solid #383e49;
+    padding-top: 12px;
+    margin-top: 15px;
+}
+
+    .combo-steps summary {
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+.combo-description {
+    white-space: pre-line;
+    line-height: 1.6;
+    color: #c5cad3;
+    margin-top: 12px;
+}
+
+.combo-empty {
+    color: #a5abb5;
+    text-align: center;
+    padding: 24px;
+}
+
+@media (max-width: 600px) {
+    .combo-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .combo-card-image {
+        width: 90px;
+    }
+}

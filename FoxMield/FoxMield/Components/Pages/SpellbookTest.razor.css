@@ -1,0 +1,31 @@
+.spellbook-test {
+    padding: 24px;
+}
+
+.test-button {
+    background: #7047b8;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 24px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+    .test-button:hover {
+        background: #865bd1;
+    }
+
+    .test-button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+.test-error {
+    background: #302020;
+    border: 1px solid #a94442;
+    color: #ff9999;
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 20px;
+}
