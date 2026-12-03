@@ -1,4 +1,4 @@
-﻿@page "/deck-create"
+@page "/deck-create"
 @rendermode InteractiveServer
 
 @using FoxMield.Components.Models
@@ -224,7 +224,7 @@
     private bool isSaving;
 
     private List<Card> searchResults = new();
-    
+
     private bool showAllPrintings;
 
     private List<string> searchSuggestions = new();
@@ -355,33 +355,20 @@
             return;
         }
 
-        DeckEntry? existingEntry = deck.Cards.FirstOrDefault(c => c.Name.Equals(card.Name, StringComparison.OrdinalIgnoreCase) && c.Section == sectionName);
-
-        if(existingEntry != null)
-        {
-            if(sectionName != "Commander")
-            {
-                existingEntry.Quantity++;
-            }
-
-            return;
-        }
-
         addedCards[card.Name] = card;
-        
         deck.Cards.Add(new DeckEntry
-        {
-            CardId = card.Id == Guid.Empty
-                ? null
-                : card.Id,
+            {
+                CardId = card.Id == Guid.Empty
+                    ? null
+                    : card.Id,
 
-            OracleId = card.OracleId,
-            Name = card.Name,
-            SetCode = card.SetCode,
-            CollectorNumber = card.CollectorNumber,
-            Quantity = 1,
-            Section = sectionName
-        });
+                OracleId = card.OracleId,
+                Name = card.Name,
+                SetCode = card.SetCode,
+                CollectorNumber = card.CollectorNumber,
+                Quantity = 1,
+                Section = sectionName
+            });
     }
 
     private void IncreaseQuantity(DeckEntry entry)

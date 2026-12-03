@@ -1,0 +1,33 @@
+﻿@using FoxMield.Components.Models
+
+<span class="card-hover-target">
+
+    @ChildContent
+
+    @if (!string.IsNullOrWhiteSpace(ImageUrl))
+    {
+        <span class="card-hover-preview"
+              aria-hidden="true">
+
+            <img src="@ImageUrl"
+                 alt="@CardName"
+                 loading="lazy" />
+
+        </span>
+    }
+
+</span>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public Card? Card { get; set; }
+
+    private string? ImageUrl =>
+        CardImages.GetFullImage(Card);
+
+    private string CardName =>
+        Card?.Name ?? "Card preview";
+}
