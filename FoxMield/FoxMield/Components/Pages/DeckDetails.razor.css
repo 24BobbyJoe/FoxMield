@@ -801,3 +801,33 @@
         flex: 1;
     }
 }
+
+.deck-combo-section {
+    margin-top: 30px;
+    padding-top: 24px;
+    border-top: 1px solid #383e49;
+}
+
+.analyze-combo-button {
+    background: #922534;
+    color: white;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    padding: 10px 24px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.analyze-combo-button:hover {
+    background: #c92838;
+}
+
+.analyze-combo-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.combo-error {
+    color: #ff9999;
+    margin-top: 12px;
+}
