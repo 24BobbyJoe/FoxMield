@@ -29,6 +29,11 @@ namespace FoxMield.Components.Services
             Guid,
             (DateTimeOffset Expires, Card Card)> CardCache = new();
 
+        private static readonly ConcurrentDictionary<
+            string,
+            (DateTimeOffset Expires, Card Card)> CardNameCache =
+            new(StringComparer.OrdinalIgnoreCase);
+
         public ScryfallService(HttpClient http)
         {
             _http = http;
@@ -63,17 +68,71 @@ namespace FoxMield.Components.Services
         public async Task<List<Card>> GetCardsByNames(
             List<string> names)
         {
-            var identifiers = names
+            var results = new List<Card>();
+
+            var missingNames = new List<string>();
+
+            var uniqueNames = names
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(name => name.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (string name in uniqueNames)
+            {
+                if (TryGetCachedCardByName(name, out var cachedCard))
+                {
+                    results.Add(cachedCard);
+                }
+                else
+                {
+                    missingNames.Add(name);
+                }
+            }
+
+            if (missingNames.Count == 0)
+            {
+                return results
+                    .DistinctBy(card => card.Id)
+                    .ToList();
+            }
+
+            var identifiers = missingNames
                 .Select(name => new Dictionary<string, string>
                 {
                     ["name"] = name
                 })
                 .ToList();
 
-            return await GetCardCollectionAsync(identifiers);
+            var fetchedCards =
+                await GetCardCollectionAsync(identifiers);
+
+            foreach (string name in missingNames)
+            {
+                Card? card = fetchedCards.FirstOrDefault(candidate =>
+                    string.Equals(
+                        candidate.Name,
+                        name,
+                        StringComparison.OrdinalIgnoreCase));
+
+                card ??= fetchedCards.FirstOrDefault(candidate =>
+                    candidate.Faces.Any(face =>
+                        string.Equals(
+                            face.Name,
+                            name,
+                            StringComparison.OrdinalIgnoreCase)));
+
+                if (card != null)
+                {
+                    CacheCardByName(name, card);
+                }
+            }
+
+            results.AddRange(fetchedCards);
+
+            return results
+                .DistinctBy(card => card.Id)
+                .ToList();
         }
 
         public async Task<Card?> GetCardByIdAsync(Guid id)
@@ -723,6 +782,11 @@ namespace FoxMield.Components.Services
 
             name = name.Trim();
 
+            if (TryGetCachedCardByName(name, out var cachedCard))
+            {
+                return cachedCard;
+            }
+
             foreach (string mode in new[] { "exact", "fuzzy" })
             {
                 string url =
@@ -732,7 +796,8 @@ namespace FoxMield.Components.Services
                     () => _http.GetAsync(url)
                 );
 
-                if (response.StatusCode == HttpStatusCode.NotFound)
+                if (response.StatusCode ==
+                    System.Net.HttpStatusCode.NotFound)
                 {
                     continue;
                 }
@@ -743,7 +808,11 @@ namespace FoxMield.Components.Services
                     await response.Content.ReadAsStringAsync()
                 );
 
-                return ParseCard(document.RootElement);
+                Card card = ParseCard(document.RootElement);
+
+                CacheCardByName(name, card);
+
+                return card;
             }
 
             var matches = await SearchCardsAsync(
@@ -752,7 +821,7 @@ namespace FoxMield.Components.Services
                 includeExtras: true
             );
 
-            return matches.FirstOrDefault(card =>
+            Card? matchedCard = matches.FirstOrDefault(card =>
                 string.Equals(
                     card.Name,
                     name,
@@ -766,6 +835,13 @@ namespace FoxMield.Components.Services
                     )
                 )
             );
+
+            if (matchedCard != null)
+            {
+                CacheCardByName(name, matchedCard);
+            }
+
+            return matchedCard;
         }
         public async Task<List<Card>> SearchSelectableCardsAsync(
             string query,
@@ -914,6 +990,39 @@ namespace FoxMield.Components.Services
             }
 
             return results;
+        }
+
+        private static bool TryGetCachedCardByName(
+            string name,
+            out Card card)
+        {
+            name = name.Trim();
+
+            if (CardNameCache.TryGetValue(name, out var cached) &&
+                cached.Expires > DateTimeOffset.UtcNow)
+            {
+                card = cached.Card;
+                return true;
+            }
+
+            card = null!;
+            return false;
+        }
+
+        private static void CacheCardByName(
+            string name,
+            Card card)
+        {
+            if (string.IsNullOrWhiteSpace(name) ||
+                card.Id == Guid.Empty)
+            {
+                return;
+            }
+
+            CardNameCache[name.Trim()] = (
+                DateTimeOffset.UtcNow.AddHours(24),
+                card
+            );
         }
     }
 }

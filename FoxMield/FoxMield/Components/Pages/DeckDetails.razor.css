@@ -708,139 +708,126 @@
         }
 }
 
-/* Combo Analysis */
-
-.combo-analysis {
-    margin-top: 30px;
+.deck-edit-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 20px;
+    margin-right: 8px;
+    background-color: #922534;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    color: #ffffff;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s;
 }
 
-.combo-section {
-    margin-bottom: 30px;
+    .deck-edit-action:hover {
+        background-color: #c92838;
+        border-color: #ff6474;
+        color: #ffffff;
+        text-decoration: none;
+    }
+
+    .deck-edit-action:focus-visible {
+        outline: 2px solid #ff6474;
+        outline-offset: 3px;
+    }
+
+.deck-card-row ::deep .card-hover-target {
+    flex: 1;
+    min-width: 0;
 }
 
-.combo-section-title {
-    font-size: 22px;
-    margin-bottom: 15px;
-}
-
-.combo-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    .deck-card-row ::deep .card-hover-target .deck-card-link {
+        display: block;
+        width: 100%;
+        overflow-wrap: anywhere;
+    }
+.deck-type-heading-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
     gap: 16px;
 }
 
-.combo-card {
-    background: #20242c;
-    border: 1px solid #383e49;
-    border-left: 4px solid #7047b8;
-    border-radius: 10px;
-    padding: 18px;
-}
-
-    .combo-card.included {
-        border-left-color: #4caf50;
-    }
-
-    .combo-card.almost-included {
-        border-left-color: #e5a93d;
-    }
-
-.combo-header {
-    display: flex;
-    justify-content: space-between;
+.deck-view-toggle {
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 15px;
+    padding: 4px;
+    gap: 4px;
+    background-color: #19191d;
+    border: 1px solid #3a3a40;
+    border-radius: 9px;
 }
 
-.combo-card-count {
-    background: #303641;
-    color: #d4d7dd;
+.deck-view-button {
+    padding: 10px 18px;
+    background-color: transparent;
+    border: 1px solid transparent;
     border-radius: 6px;
-    padding: 4px 10px;
-    font-size: 13px;
-    white-space: nowrap;
-}
-
-.combo-card-images {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
-    margin: 15px 0;
-}
-
-.combo-card-image {
-    width: 110px;
-    border-radius: 6px;
-    transition: transform 0.2s;
-}
-
-    .combo-card-image:hover {
-        transform: scale(1.08);
-    }
-
-    .combo-card-image.missing {
-        opacity: 0.5;
-        outline: 2px solid #e5a93d;
-    }
-
-.combo-outcomes {
-    background: #181c23;
-    border-radius: 6px;
-    padding: 12px;
-    margin: 12px 0;
-    color: #81c784;
-}
-
-.combo-missing-cards {
-    color: #e5a93d;
-    margin: 12px 0;
-}
-
-.combo-mana {
-    color: #b7bdc8;
+    color: #9999a3;
     font-size: 14px;
-    margin: 10px 0;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
 }
 
-.combo-prerequisites {
-    background: #181c23;
-    border-radius: 6px;
-    padding: 12px;
-    margin: 12px 0;
+    .deck-view-button:hover {
+        background-color: #35353a;
+        color: #ffffff;
+    }
+
+    .deck-view-button.active {
+        background-color: #922534;
+        border-color: #e03547;
+        color: #ffffff;
+    }
+
+    .deck-view-button:focus-visible {
+        outline: 2px solid #ff6474;
+        outline-offset: 2px;
+    }
+
+@media (max-width: 650px) {
+    .deck-view-toggle {
+        width: 100%;
+    }
+
+    .deck-view-button {
+        flex: 1;
+    }
 }
 
-.combo-steps {
+.deck-combo-section {
+    margin-top: 30px;
+    padding-top: 24px;
     border-top: 1px solid #383e49;
-    padding-top: 12px;
-    margin-top: 15px;
 }
 
-    .combo-steps summary {
-        cursor: pointer;
-        font-weight: 600;
-    }
+.analyze-combo-button {
+    background: #922534;
+    color: white;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    padding: 10px 24px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
 
-.combo-description {
-    white-space: pre-line;
-    line-height: 1.6;
-    color: #c5cad3;
+.analyze-combo-button:hover {
+    background: #c92838;
+}
+
+.analyze-combo-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.combo-error {
+    color: #ff9999;
     margin-top: 12px;
-}
-
-.combo-empty {
-    color: #a5abb5;
-    text-align: center;
-    padding: 24px;
-}
-
-@media (max-width: 600px) {
-    .combo-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .combo-card-image {
-        width: 90px;
-    }
 }
