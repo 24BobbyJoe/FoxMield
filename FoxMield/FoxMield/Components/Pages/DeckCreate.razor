@@ -342,19 +342,6 @@
             errorMessage = $"{card.Name} is not legal in Commander.";
             return;
         }
-        DeckEntry? existingEntry = deck.Cards
-            .FirstOrDefault(entry =>
-                entry.Section == sectionName &&
-                (
-                    card.Id != Guid.Empty
-                        ? entry.CardId == card.Id
-                        : !entry.CardId.HasValue &&
-                          string.Equals(
-                              entry.Name,
-                              card.Name,
-                              StringComparison.OrdinalIgnoreCase)
-                )
-            );
 
         if(sectionName == "Commander" && !CanBeCommander(card))
         {

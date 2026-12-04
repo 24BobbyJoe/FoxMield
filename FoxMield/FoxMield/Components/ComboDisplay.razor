@@ -1,0 +1,151 @@
+﻿@using FoxMield.Components.Models
+@using FoxMield.Components.Services
+@inject CommanderSpellbookService SpellbookService
+
+<div class="combo-analysis">
+    <h2>Combo Analysis</h2>
+
+    <div class="combo-summary">
+        <div class="combo-stat complete">
+            <h2>@Combos.Included.Count</h2>
+            <p>Complete Combos</p>
+        </div>
+
+        <div class="combo-stat incomplete">
+            <h2>@Combos.AlmostIncluded.Count</h2>
+            <p>Almost Complete Combos</p>
+        </div>
+    </div>
+
+    @foreach (var group in ComboGroups)
+    {
+        <section class="combo-section">
+            <h3 class="combo-section-title">
+                @group.Title (@group.Combos.Count)
+            </h3>
+
+            @if (group.Combos.Count == 0)
+            {
+                <p class="combo-empty">No combos found.</p>
+            }
+            else
+            {
+                <div class="combo-grid">
+                    @foreach (var combo in group.Combos.OrderBy(c => c.CardCount))
+                    {
+                        var missingCards = SpellbookService.GetMissingCards(combo, CurrentDeck);
+
+                        <article class="combo-card @(group.IsComplete ? "included" : "almost-included")">
+
+                            <div class="combo-header">
+                                <strong>Combo</strong>
+
+                                <span class="combo-card-count">
+                                    @combo.CardCount cards
+                                </span>
+                            </div>
+
+                            <div class="combo-card-images">
+                                @foreach (var use in combo.Uses)
+                                {
+                                    bool isMissing = missingCards.Any(c => c.Card.Id == use.Card.Id);
+
+                                    <div class="combo-card-item">
+                                        @if (!string.IsNullOrWhiteSpace(use.Card.ImageUriFrontNormal))
+                                        {
+                                            <img class="combo-card-image @(isMissing ? "missing" : "")"
+                                                 src="@use.Card.ImageUriFrontNormal"
+                                                 alt="@use.Card.Name"
+                                                 title="@use.Card.Name" />
+                                        }
+
+                                        <span>@use.Card.Name</span>
+
+                                        @if (use.Quantity > 1)
+                                        {
+                                            <span>Quantity: @use.Quantity</span>
+                                        }
+
+                                        <span class="@(isMissing ? "missing-label" : "owned-label")">
+                                            @(isMissing ? "Missing" : "In Deck")
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="combo-outcomes">
+                                <strong>Outcomes</strong>
+
+                                @foreach (var outcome in combo.Produces)
+                                {
+                                    <div>@outcome.Feature.Name</div>
+                                }
+                            </div>
+
+                            @if (missingCards.Count > 0)
+                            {
+                                <div class="combo-missing-cards">
+                                    <strong>Missing Cards</strong>
+
+                                    @foreach (var missing in missingCards)
+                                    {
+                                        <div>@missing.Quantity x @missing.Card.Name</div>
+                                    }
+                                </div>
+                            }
+
+                            <div class="combo-mana">
+                                Additional Mana Required: @combo.ManaValueNeeded
+
+                                @if (!string.IsNullOrWhiteSpace(combo.ManaNeeded))
+                                {
+                                    <span>(@combo.ManaNeeded)</span>
+                                }
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(combo.EasyPrerequisites) || !string.IsNullOrWhiteSpace(combo.NotablePrerequisites))
+                            {
+                                <div class="combo-prerequisites">
+                                    <strong>Prerequisites</strong>
+
+                                    @if (!string.IsNullOrWhiteSpace(combo.EasyPrerequisites))
+                                    {
+                                        <p>@combo.EasyPrerequisites</p>
+                                    }
+
+                                    @if (!string.IsNullOrWhiteSpace(combo.NotablePrerequisites))
+                                    {
+                                        <p>@combo.NotablePrerequisites</p>
+                                    }
+                                </div>
+                            }
+
+                            <details class="combo-steps">
+                                <summary>Execution Instructions</summary>
+
+                                <div class="combo-description">
+                                    @combo.Description
+                                </div>
+                            </details>
+
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SpellbookResults Combos { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public Deck CurrentDeck { get; set; } = new();
+
+    private List<(string Title, List<SpellbookCombo> Combos, bool IsComplete)> ComboGroups => new()
+    {
+        ("Complete Combos", Combos.Included, true),
+        ("Almost Complete Combos", Combos.AlmostIncluded, false)
+    };
+}

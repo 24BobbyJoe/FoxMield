@@ -52,6 +52,13 @@ builder.Services.AddHttpClient<ScryfallService>(client =>
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 
+builder.Services.AddHttpClient<CommanderSpellbookService>(client =>
+{
+    client.BaseAddress = new Uri("https://backend.commanderspellbook.com/");
+    client.DefaultRequestHeaders.Add("User-Agant", "FoxMield/1.0");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

@@ -14,6 +14,7 @@
 @inject ScryfallService ScryfallService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
+@inject CommanderSpellbookService SpellbookService
 @inject ILogger<DeckDetails> Logger
 
 <PageTitle>@(deck?.Name ?? "Deck Not Found") | FoxMield</PageTitle>
@@ -324,6 +325,24 @@
 
         </section>
 
+        <section class="deck-combo-section">
+            <h2>Commander Combos</h2>
+
+            <button class="analyze-combo-button" @onclick="AnalyzeCombos" disabled="@isAnalyzingCombos">
+                @(isAnalyzingCombos ? "Analyzing..." : "Analyze Combos")
+            </button>
+
+            @if (!string.IsNullOrWhiteSpace(comboErrorMessage))
+            {
+                <p class="combo-error">@comboErrorMessage</p>
+            }
+
+            @if (comboResults != null)
+            {
+                <ComboDisplay Combos="@comboResults" CurrentDeck="@deck" />
+            }
+        </section>
+
         <div class="deck-type-heading">
 
             <div class="deck-type-heading-content">
@@ -592,6 +611,11 @@
 
     private string? deleteError;
 
+    private SpellbookResults? comboResults;
+
+    private bool isAnalyzingCombos;
+
+    private string comboErrorMessage = "";
     private bool showImageView;
 
     private readonly string performanceInstanceId = Guid.NewGuid().ToString("N")[..8];
@@ -996,4 +1020,40 @@
             isDeleting = false;
         }
     }
+
+    private async Task AnalyzeCombos()
+    {
+        if (deck == null || isAnalyzingCombos)
+        return;
+
+        Deck analyzedDeck = deck;
+
+        isAnalyzingCombos = true;
+        comboErrorMessage = "";
+        comboResults = null;
+
+        try
+        {
+            SpellbookResults results = await SpellbookService.FindCombosAsync(analyzedDeck);
+
+            if (ReferenceEquals(deck, analyzedDeck))
+            {
+            comboResults = results;
+             }
+        }
+        catch (Exception ex)
+        {
+            if (ReferenceEquals(deck, analyzedDeck))
+            {
+                comboErrorMessage = ex.Message;
+            }
+    }
+    finally
+    {
+        if (ReferenceEquals(deck, analyzedDeck))
+        {
+            isAnalyzingCombos = false;
+        }
+    }
+}
 }
