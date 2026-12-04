@@ -135,6 +135,28 @@
                     }
 
                 </div>
+                
+                <div class="deck-preview-card-list">
+
+                    <h3>Imported Cards</h3>
+
+                    @foreach (DeckEntry card in previewCards)
+                    {
+                        <div class="deck-preview-card-row">
+
+                            <span class="deck-preview-card-name">
+                                @card.Quantity x @GetCardDisplayName(card)
+                            </span>
+
+                            <span class="deck-preview-card-section">
+                                @card.Section
+                            </span>
+
+                        </div>
+                    }
+
+                </div>
+
 
                 @if (HasCommander)
                 {
@@ -279,11 +301,10 @@
                 c.Section == "Commander" ||
                 c.Section == "Main Deck")
             .Sum(c => c.Quantity);
-
+    
     private List<DeckEntry> CommanderOptions =>
         previewCards
             .Where(c => c.Section == "Main Deck")
-            .OrderBy(c => c.Name)
             .ToList();
 
     private void ResetPreview()

@@ -12,5 +12,8 @@
 
         public DateTimeOffset CreatedAt { get; set; } =
             DateTimeOffset.UtcNow;
+
+        public UserPreferences Preferences { get; set; } = new();
+
     }
 }

@@ -25,6 +25,7 @@ builder.Services.AddScoped<DeckService>();
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CardAnalysisService>();
+builder.Services.AddScoped<UserPreferencesService>();
 
 builder.Services.AddAuthentication(
     CookieAuthenticationDefaults.AuthenticationScheme

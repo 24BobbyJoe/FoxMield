@@ -491,3 +491,229 @@
         outline: 2px solid #ff6474;
         outline-offset: 3px;
     }
+
+.deck-editor-page {
+    --editor-accent: var(--fx-accent, #e03547);
+    --editor-action: color-mix(in srgb, var(--editor-accent) 65%, #15151a);
+    --editor-action-hover: color-mix(in srgb, var(--editor-accent) 78%, #15151a);
+    --editor-accent-text: color-mix(in srgb, var(--editor-accent) 58%, var(--fx-heading, #ffffff));
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .deck-editor-page h1,
+    .deck-editor-page h2,
+    .deck-editor-page h3 {
+        color: var(--fx-heading, #ffffff);
+    }
+
+.editor-header p,
+.editor-hint,
+.editor-empty,
+.editor-search-message,
+.editor-printing-label {
+    color: var(--fx-muted, #b8b8bf);
+}
+
+.editor-back-link {
+    color: var(--editor-accent-text);
+}
+
+    .editor-back-link:hover {
+        color: var(--fx-heading, #ffffff);
+    }
+
+.editor-panel,
+.editor-count,
+.editor-search-card {
+    background-color: var(--fx-panel, #242428);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .editor-count strong {
+        color: var(--fx-heading, #ffffff);
+    }
+
+    .editor-count span,
+    .editor-section-header span {
+        color: var(--fx-muted, #b8b8bf);
+    }
+
+.editor-add-form input,
+.editor-add-form select {
+    background-color: var(--fx-input, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .editor-add-form input::placeholder {
+        color: var(--fx-muted, #b8b8bf);
+    }
+
+    .editor-add-form input:focus,
+    .editor-add-form select:focus {
+        outline: 2px solid var(--editor-accent);
+        outline-offset: 1px;
+        border-color: var(--editor-accent);
+    }
+
+.editor-save-button,
+.editor-add-button {
+    background-color: var(--editor-action);
+    border-color: var(--editor-action);
+    color: #ffffff;
+}
+
+    .editor-save-button:hover,
+    .editor-add-button:hover {
+        background-color: var(--editor-action-hover);
+        border-color: var(--editor-accent);
+        color: #ffffff;
+    }
+
+.editor-cancel-button,
+.editor-search-button {
+    background-color: var(--fx-surface, #19191d);
+    color: var(--fx-text, #f5f5f5);
+    border-color: var(--fx-border, #3a3a40);
+}
+
+    .editor-cancel-button:hover,
+    .editor-search-button:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--editor-accent);
+        color: var(--fx-heading, #ffffff);
+    }
+
+.editor-section-header,
+.editor-card-row {
+    border-color: var(--fx-border, #3a3a40);
+}
+
+.editor-card-name a {
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .editor-card-name a:hover,
+    .editor-search-card-name:hover {
+        color: var(--editor-accent-text);
+    }
+
+.editor-card-row:hover {
+    background-color: var(--fx-hover, #302025);
+}
+
+.editor-quantity button {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .editor-quantity button:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--editor-accent);
+    }
+
+.editor-change-button {
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .editor-change-button:hover {
+        border-color: var(--editor-accent);
+        background-color: var(--fx-hover, #302025);
+        color: var(--fx-heading, #ffffff);
+    }
+
+.editor-remove-button {
+    color: #dc3545;
+    border-color: var(--fx-border, #3a3a40);
+}
+
+    .editor-remove-button:hover {
+        background-color: #55232c;
+        color: #ffffff;
+    }
+
+.printing-toggle {
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .printing-toggle input {
+        accent-color: var(--editor-accent);
+    }
+
+.editor-selected-card {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--editor-accent);
+    color: var(--fx-text, #f5f5f5);
+}
+
+.editor-search-card-details strong {
+    color: var(--fx-heading, #ffffff);
+}
+
+.editor-search-card-details span {
+    color: var(--fx-muted, #b8b8bf);
+}
+
+.editor-search-card-details a {
+    color: var(--editor-accent-text);
+}
+
+.editor-search-actions .editor-view-card-button {
+    background-color: transparent;
+    border-color: var(--editor-accent);
+    color: var(--editor-accent-text);
+}
+
+    .editor-search-actions .editor-view-card-button:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--editor-accent);
+        color: var(--fx-heading, #ffffff);
+    }
+
+.editor-search-actions .editor-select-card-button {
+    background-color: var(--editor-action);
+    border-color: var(--editor-action);
+    color: #ffffff;
+}
+
+    .editor-search-actions .editor-select-card-button:hover {
+        background-color: var(--editor-action-hover);
+        border-color: var(--editor-accent);
+    }
+
+.editor-search-results {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+}
+
+    .editor-search-results button {
+        color: var(--fx-text, #f5f5f5);
+        border-bottom-color: var(--fx-border, #3a3a40);
+    }
+
+        .editor-search-results button:hover {
+            background-color: var(--fx-hover, #302025);
+            color: var(--fx-heading, #ffffff);
+        }
+
+.editor-search-actions a:focus-visible,
+.editor-search-actions button:focus-visible,
+.editor-save-button:focus-visible,
+.editor-add-button:focus-visible,
+.editor-remove-button:focus-visible {
+    outline: 2px solid var(--editor-accent);
+    outline-offset: 3px;
+}
+
+.editor-error {
+    background-color: #382025;
+    border-color: #922534;
+    color: #ff8a96;
+}
+
+.editor-printing-label {
+    color: var(--fx-muted, #b8b8bf);
+}
