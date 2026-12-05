@@ -1,5 +1,4 @@
-﻿
-using FoxMield.Components.Models;
+﻿using FoxMield.Components.Models;
 
 namespace FoxMield.Components.Services
 {
@@ -18,190 +17,197 @@ namespace FoxMield.Components.Services
             int gamesToSimulate = 10000,
             int maximumTurns = 15)
         {
-            List<Card> library = new();
-
-            foreach (DeckEntry entry in deck.Cards)
+            WinSpeedResult result = new WinSpeedResult
             {
-                if (entry.Section != "Main Deck")
-                    continue;
-
-                Card? card = cards.FirstOrDefault(c =>
-                    c.Name.Equals(
-                        entry.Name,
-                        StringComparison.OrdinalIgnoreCase));
-
-                if (card == null)
-                    continue;
-
-                for (int i = 0; i < entry.Quantity; i++)
-                {
-                    library.Add(card);
-                }
-            }
-
-            WinSpeedResult result = new()
-            {
-                GamesSimulated = gamesToSimulate
+                GamesSimulated = gamesToSimulate,
+                EarliestWinTurn = 0
             };
 
-            HashSet<Guid> directWinConditions = cards
-                .Where(card => _cardAnalysisService
-                    .AnalyzeCard(card).IsDirectWinCondition)
-                .Select(card => card.Id)
-                .ToHashSet();
-
-            Dictionary<int, int> manaTotals = new();
-            Dictionary<int, int> landTotals = new();
-
-            List<int> winningTurns = new();
-
-            for (int turn = 1; turn <= maximumTurns; turn++)
+            foreach (Card card in cards)
             {
-                manaTotals[turn] = 0;
-                landTotals[turn] = 0;
-                result.WinsByTurn[turn] = 0;
+                CardAnalysis analysis = _cardAnalysisService.AnalyzeCard(card);
+
+                Console.WriteLine(
+                    $"{card.Name} | " +
+                    $"Win: {analysis.IsWinCondition} | " +
+                    $"Direct: {analysis.IsDirectWinCondition} | " +
+                    $"Conditional: {analysis.IsConditionalWinCondition} | " +
+                    $"Types: {string.Join(", ", analysis.WinConditionTypes)}"
+                );
             }
 
-            for (int game = 0; game < gamesToSimulate; game++)
+            List<int> winTurns = new();
+
+            // Initialize turn statistics
+            for (int turn = 1; turn <= maximumTurns; turn++)
             {
-                List<Card> shuffledLibrary = library.ToList();
+                result.WinsByTurn[turn] = 0;
+                result.AverageManaByTurn[turn] = 0;
+                result.AverageLandsByTurn[turn] = 0;
+                result.ManaPerTurn[turn] = 0;
+                result.LandsPerTurn[turn] = 0;
+            }
 
-                for (int i = shuffledLibrary.Count - 1; i > 0; i--)
+            // Analyze cards once instead of repeatedly during every game
+            Dictionary<string, CardAnalysis> cardAnalyses = cards
+                .ToDictionary(
+                    card => card.Name,
+                    card => _cardAnalysisService.AnalyzeCard(card));
+
+            for (int i = 0; i < gamesToSimulate; i++)
+            {
+                List<Card> library = new();
+                List<Card> hand = new();
+                List<Card> battlefield = new();
+                List<Card> graveyard = new();
+
+                // Build the library using deck quantities
+                foreach (var card in cards)
                 {
-                    int j = Random.Shared.Next(i + 1);
+                    DeckEntry cardData = deck.Cards
+                        .FirstOrDefault(c => c.Name == card.Name);
 
-                    (shuffledLibrary[i], shuffledLibrary[j]) =
-                        (shuffledLibrary[j], shuffledLibrary[i]);
+                    if (cardData == null || cardData.Section == "Commander")
+                        continue;
+
+                    for (int j = 0; j < cardData.Quantity; j++)
+                    {
+                        library.Add(card);
+                    }
                 }
 
-                List<Card> hand = shuffledLibrary.Take(7).ToList();
+                // Shuffle library
+                for (int j = library.Count - 1; j > 0; j--)
+                {
+                    int randomIndex = Random.Shared.Next(j + 1);
 
-                shuffledLibrary.RemoveRange(
-                    0,
-                    Math.Min(7, shuffledLibrary.Count));
+                    (library[j], library[randomIndex]) =
+                        (library[randomIndex], library[j]);
+                }
 
-                List<int> manaPermanents = new();
+                // Draw opening hand
+                int openingHandSize = Math.Min(7, library.Count);
 
-                int landsPlayed = 0;
+                hand.AddRange(library.Take(openingHandSize));
+                library.RemoveRange(0, openingHandSize);
 
+                int landCount = 0;
+                int manaAvailable = 0;
+                int spellsCast = 0;
+
+                bool gameWon = false;
+
+                WinConditionState state = new();
+
+                // Simulate turns
                 for (int turn = 1; turn <= maximumTurns; turn++)
                 {
-                    if (turn > 1 && shuffledLibrary.Count > 0)
+                    // Refresh mana
+                    manaAvailable = landCount;
+
+                    // Draw a card
+                    if (library.Count > 0)
                     {
-                        hand.Add(shuffledLibrary[0]);
-                        shuffledLibrary.RemoveAt(0);
+                        hand.Add(library[0]);
+                        library.RemoveAt(0);
                     }
 
-                    Card? land = hand.FirstOrDefault(c =>
-                        c.TypeLine.Contains(
-                            "Land",
-                            StringComparison.OrdinalIgnoreCase));
+                    // Play a land
+                    Card land = hand.FirstOrDefault(card =>
+                        card.TypeLine?.Contains("Land") == true);
 
                     if (land != null)
                     {
                         hand.Remove(land);
-                        landsPlayed++;
+                        battlefield.Add(land);
+                        landCount++;
                     }
 
-                    int manaAvailable = landsPlayed +
-                        manaPermanents.Sum();
+                    manaAvailable = landCount;
 
-                    Card? manaSource = null;
-                    int manaProduction = 0;
+                    // Update game state
+                    state.ManaAvailable = manaAvailable;
+                    state.HandSize = hand.Count;
+                    state.LibrarySize = library.Count;
+                    state.GraveyardSize = graveyard.Count;
+                    state.SpellsCast = spellsCast;
+                    state.LandCount = landCount;
 
-                    foreach (Card card in hand)
+                    state.CreatureCount = battlefield.Count(card =>
+                        card.TypeLine?.Contains("Creature") == true);
+
+                    state.ArtifactCount = battlefield.Count(card =>
+                        card.TypeLine?.Contains("Artifact") == true);
+
+                    state.TokenCount = 0;
+
+                    // Record turn statistics
+                    result.ManaPerTurn[turn] += manaAvailable;
+                    result.LandsPerTurn[turn] += landCount;
+
+                    // Attempt to cast affordable spells
+                    foreach (Card card in hand.ToList())
                     {
-                        string type = card.TypeLine.ToLowerInvariant();
+                        CardAnalysis analysis = cardAnalyses[card.Name];
 
-                        bool isPermanent =
-                            type.Contains("artifact") ||
-                            type.Contains("creature") ||
-                            type.Contains("enchantment") ||
-                            type.Contains("planeswalker") ||
-                            type.Contains("battle");
-
-                        if (!isPermanent ||
-                            type.Contains("land") ||
-                            card.Cmc > manaAvailable)
-                        {
+                        if (card.Cmc > manaAvailable)
                             continue;
-                        }
 
-                        string oracle =
-                            card.OracleText?.ToLowerInvariant() ?? "";
-
-                        int cardProduction = 0;
-
-                        foreach (string line in oracle.Split('\n'))
+                        // Check direct win conditions
+                        if (analysis.IsDirectWinCondition)
                         {
-                            int addIndex = line.IndexOf(
-                                "add ",
-                                StringComparison.OrdinalIgnoreCase);
-
-                            if (addIndex < 0)
-                                continue;
-
-                            int position = addIndex + 4;
-                            int amount = 0;
-
-                            while (position < line.Length &&
-                                   line[position] == '{')
-                            {
-                                int closingBrace =
-                                    line.IndexOf('}', position);
-
-                                if (closingBrace < 0)
-                                    break;
-
-                                amount++;
-                                position = closingBrace + 1;
-                            }
-
-                            if (amount == 0)
-                            {
-                                string effect = line[position..].TrimStart();
-
-                                if (effect.StartsWith("one mana") ||
-                                    effect.StartsWith("a mana") ||
-                                    effect.StartsWith("an mana"))
-                                    amount = 1;
-                                else if (effect.StartsWith("two mana"))
-                                    amount = 2;
-                                else if (effect.StartsWith("three mana"))
-                                    amount = 3;
-                                else if (effect.StartsWith("four mana"))
-                                    amount = 4;
-                            }
-
-                            cardProduction = Math.Max(
-                                cardProduction,
-                                amount);
+                            gameWon = true;
+                            break;
                         }
 
-                        if (cardProduction > manaProduction)
+                        // Check conditional win conditions
+                        if (analysis.IsConditionalWinCondition)
                         {
-                            manaSource = card;
-                            manaProduction = cardProduction;
+                            state.ManaAvailable = manaAvailable;
+
+                            if (CheckWinCondition(card, analysis, state))
+                            {
+                                gameWon = true;
+                                break;
+                            }
                         }
+
+                        // Cast the spell
+                        manaAvailable -= (int)card.Cmc;
+                        spellsCast++;
+
+                        hand.Remove(card);
+
+                        if (card.TypeLine?.Contains("Instant") == true ||
+                            card.TypeLine?.Contains("Sorcery") == true)
+                        {
+                            graveyard.Add(card);
+                        }
+                        else
+                        {
+                            battlefield.Add(card);
+                        }
+
+                        // Refresh battlefield information
+                        state.CreatureCount = battlefield.Count(c =>
+                            c.TypeLine?.Contains("Creature") == true);
+
+                        state.ArtifactCount = battlefield.Count(c =>
+                            c.TypeLine?.Contains("Artifact") == true);
+
+                        state.ManaAvailable = manaAvailable;
+                        state.HandSize = hand.Count;
+                        state.GraveyardSize = graveyard.Count;
+                        state.SpellsCast = spellsCast;
                     }
 
-                    if (manaSource != null)
-                    {
-                        manaAvailable -= (int)Math.Ceiling(manaSource.Cmc);
-
-                        hand.Remove(manaSource);
-                        manaPermanents.Add(manaProduction);
-                    }
-
-                    Card? winCondition = hand.FirstOrDefault(card =>
-                        directWinConditions.Contains(card.Id) &&
-                        card.Cmc <= manaAvailable);
-
-                    if (winCondition != null)
+                    // Record a win
+                    if (gameWon)
                     {
                         result.GamesWon++;
                         result.WinsByTurn[turn]++;
-                        winningTurns.Add(turn);
+
+                        winTurns.Add(turn);
 
                         if (result.EarliestWinTurn == 0 ||
                             turn < result.EarliestWinTurn)
@@ -211,42 +217,129 @@ namespace FoxMield.Components.Services
 
                         break;
                     }
-
-                    manaTotals[turn] += manaAvailable;
-                    landTotals[turn] += landsPlayed;
                 }
             }
 
+            // Calculate average mana and lands per turn
             for (int turn = 1; turn <= maximumTurns; turn++)
             {
                 result.AverageManaByTurn[turn] =
-                    manaTotals[turn] / (double)gamesToSimulate;
+                    result.ManaPerTurn[turn] / gamesToSimulate;
 
                 result.AverageLandsByTurn[turn] =
-                    landTotals[turn] / (double)gamesToSimulate;
+                    result.LandsPerTurn[turn] / gamesToSimulate;
             }
 
-            if (winningTurns.Count > 0)
+            // Calculate average and median win turns
+            if (winTurns.Count > 0)
             {
-                winningTurns.Sort();
+                result.AverageWinTurn = winTurns.Average();
 
-                result.AverageWinTurn = winningTurns.Average();
+                winTurns.Sort();
 
-                int middle = winningTurns.Count / 2;
+                int middle = winTurns.Count / 2;
 
-                if (winningTurns.Count % 2 == 0)
-                {
-                    result.MedianWinTurn =
-                        (winningTurns[middle - 1] +
-                         winningTurns[middle]) / 2.0;
-                }
-                else
-                {
-                    result.MedianWinTurn = winningTurns[middle];
-                }
+                result.MedianWinTurn = winTurns.Count % 2 == 0
+                    ? (winTurns[middle - 1] + winTurns[middle]) / 2.0
+                    : winTurns[middle];
             }
 
             return result;
+        }
+
+        private bool CheckWinCondition(
+            Card card,
+            CardAnalysis analysis,
+            WinConditionState state)
+        {
+            if (state.CannotWin)
+                return false;
+
+            foreach (string winConditionType in analysis.WinConditionTypes)
+            {
+                bool canWin = winConditionType switch
+                {
+                    "Direct" => true,
+
+                    "ManaThreshold" => state.TowerCounters >= 100,
+                    "ManaRequirement" => state.ManaAvailable >= card.Cmc,
+
+                    "SpellCount" => state.SpellsCast >= 10,
+                    "SpellRecurrence" => state.SpellRecurrenceRequirementsMet,
+
+                    "HandSize" => state.HandSize >= 13,
+
+                    "LifeTotalHigh" => state.LifeTotal >= 50,
+                    "LifeTotalExact" => state.LifeTotal == 1,
+                    "LifeTotalComparison" =>
+                        state.LifeTotal > state.OpponentLifeTotal,
+
+                    "EmptyLibraryDraw" => state.EmptyLibrary,
+                    "DevotionVsLibrary" =>
+                        state.BlueDevotion >= state.LibrarySize,
+                    "LibrarySize" => state.LibrarySize >= 200,
+                    "GraveyardCount" => state.GraveyardSize >= 20,
+                    "ZoneDistribution" => state.ZoneRequirementsMet,
+
+                    "CreatureCount" => state.CreatureCount >= 20,
+                    "CreatureTypeCount" =>
+                        state.CreatureTypeRequirementsMet,
+                    "PermanentCopies" =>
+                        state.PermanentCopiesRequirementsMet,
+                    "ArtifactCount" => state.ArtifactCount >= 20,
+                    "TokenCount" => state.TokenCount >= 10,
+                    "LandTypeCount" => state.LandTypeRequirementsMet,
+
+                    "ColorRequirement" => state.ColorRequirementsMet,
+                    "CardTypeRequirement" =>
+                        state.CardTypeRequirementsMet,
+                    "BoardStateRequirements" =>
+                        state.CompositeRequirementsMet,
+                    "CompositeBoardState" =>
+                        state.CompositeRequirementsMet,
+
+                    "CreaturePower" => state.CreaturePower >= 20,
+
+                    "CounterThreshold" => state.CounterCount >= 20,
+                    "PlusOneCounterThreshold" =>
+                        state.PlusOneCounters >= 20,
+                    "CombatCounterThreshold" =>
+                        state.CombatCounters >= 10,
+
+                    "CombatDamageLoss" => state.CombatDamage >= 21,
+                    "CombatDamageConditional" =>
+                        state.CombatRequirementsMet,
+                    "CombatLifeThreshold" =>
+                        state.CombatRequirementsMet &&
+                        state.LifeTotal > state.OpponentLifeTotal,
+                    "RepeatedCombatThreshold" =>
+                        state.RepeatedCombatHits >= 3,
+
+                    "RandomEventThreshold" =>
+                        state.RandomEventRequirementsMet,
+                    "RandomOutcome" =>
+                        state.RandomEventRequirementsMet,
+
+                    "AbilityActivation" =>
+                        state.AbilityActivationRequirementsMet,
+                    "CardSpecificCombination" =>
+                        state.CardCombinationRequirementsMet,
+
+                    "OpponentElimination" => state.OpponentEliminated,
+                    "LifeLoss" => state.OpponentLifeTotal <= 0,
+                    "PoisonThreshold" =>
+                        state.OpponentPoisonCounters >= 10,
+
+                    "ForcedDraw" => state.ForcedDraw,
+
+                    _ => false
+                };
+
+                if (canWin)
+                    return true;
+            }
+
+            return false;
         }
     }
 }
