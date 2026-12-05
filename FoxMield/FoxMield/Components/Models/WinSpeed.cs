@@ -8,16 +8,13 @@ namespace FoxMield.Components.Models
         public int SuccessfulSimulations { get; set; }
         public int MaxTurns { get; set; }
         public int? EarliestWinTurn { get; set; }
-        public int? MedianWinTurn { get; set; }
+        public double? MedianWinTurn { get; set; }
         public double? AverageWinTurn { get; set; }
         public List<TurnProbability> TurnProbabilities { get; set; } = new();
         public List<ComboSpeedResult> ComboResults { get; set; } = new();
         public double WinProbability => Simulations == 0 ? 0 : (double)SuccessfulSimulations / Simulations * 100;
         public int GamesSimulated { get; set; }
         public int GamesWon { get; set; }
-        public int EarliestWinTurn { get; set; }
-        public double AverageWinTurn { get; set; }
-        public double MedianWinTurn { get; set; }
         public Dictionary<int, int> WinsByTurn { get; set; } = new();
         public Dictionary<int, double> AverageManaByTurn { get; set; } = new();
         public Dictionary<int, double> AverageLandsByTurn { get; set; } = new();
