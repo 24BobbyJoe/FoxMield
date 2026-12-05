@@ -1,0 +1,670 @@
+﻿@page "/decks/{Id:guid}/goldfish"
+@rendermode InteractiveServer
+
+@using FoxMield.Components
+@using FoxMield.Components.Models
+@using FoxMield.Components.Models.Simulation
+@using FoxMield.Components.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+@inject DeckService DeckService
+@inject ScryfallService ScryfallService
+@inject GoldfishService GoldfishService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Goldfish | FoxMield</PageTitle>
+
+<div class="goldfish-page">
+    <header class="goldfish-header">
+        <h1>@(deck?.Name ?? "Goldfish")</h1>
+
+        <button @onclick="ReturnToDeck">Return to Deck</button>
+    </header>
+
+    @if (isLoading)
+    {
+        <p>Loading deck...</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="goldfish-error">@errorMessage</p>
+    }
+    else if (state != null)
+    {
+        <div class="game-toolbar">
+            <div>
+                <strong>Turn:</strong> @state.Turn
+            </div>
+
+            <div>
+                <strong>Life:</strong> @state.Life
+            </div>
+
+            <div>
+                <strong>Land Drops:</strong>
+                @state.LandsPlayedThisTurn / @state.AllowedLandDrops
+            </div>
+
+            <button @onclick="RestartGame">Restart</button>
+
+            @if (!state.OpeningHandKept)
+            {
+                <button @onclick="Mulligan">Mulligan</button>
+
+                <button @onclick="KeepHand" disabled="@(state.CardsToBottom > 0)">
+                    Keep Hand
+                </button>
+            }
+            else
+            {
+                <button @onclick="NextTurn" disabled="@GameEnded">
+                    Next Turn
+                </button>
+
+                <button @onclick="DrawCard" disabled="@GameEnded">
+                    Draw Card
+                </button>
+
+                <button @onclick="EndCombat" disabled="@(GameEnded || state.CombatCompleted)">
+                    End Combat
+                </button>
+            }
+        </div>
+
+        @if (state.HasWon)
+        {
+            <div class="game-victory">
+                Victory on turn @state.Turn — @state.WinMethod
+            </div>
+        }
+        else if (state.HasLost)
+        {
+            <div class="game-defeat">Game Lost</div>
+        }
+
+        <section class="opponents">
+            @for (int i = 0; i < state.Opponents.Count; i++)
+            {
+                var opponent = state.Opponents[i];
+                int opponentNumber = i + 1;
+
+                <article class="opponent-card @(opponent.IsDefeated ? "defeated" : "")">
+                    <h3>Opponent @opponentNumber</h3>
+
+                    <div>Life: @opponent.Life</div>
+                    <div>Poison: @opponent.PoisonCounters / 10</div>
+
+                    @foreach (var damage in opponent.CommanderDamage)
+                    {
+                        <div>
+                            @GetCommanderName(damage.Key):
+                            @damage.Value / 21
+                        </div>
+                    }
+
+                    @if (opponent.IsDefeated)
+                    {
+                        <strong>Defeated</strong>
+                    }
+                </article>
+            }
+        </section>
+
+        <div class="play-area">
+
+            <aside class="game-zones">
+
+                <div class="zone-panel">
+                    <h3>Command Zone (@state.CommandZone.Count)</h3>
+
+                    <div class="game-card-grid">
+                        @foreach (var card in state.CommandZone)
+                        {
+                            @RenderCard(card)
+                        }
+                    </div>
+                </div>
+
+                <div class="zone-panel">
+                    <h3>Library</h3>
+
+                    <strong>@state.Library.Count cards</strong>
+                </div>
+
+                <div class="zone-panel">
+                    <h3>Graveyard (@state.Graveyard.Count)</h3>
+
+                    <div class="game-card-grid">
+                        @foreach (var card in state.Graveyard)
+                        {
+                            @RenderCard(card)
+                        }
+                    </div>
+                </div>
+
+                <div class="zone-panel">
+                    <h3>Exile (@state.Exile.Count)</h3>
+
+                    <div class="game-card-grid">
+                        @foreach (var card in state.Exile)
+                        {
+                            @RenderCard(card)
+                        }
+                    </div>
+                </div>
+
+            </aside>
+
+            <section class="battlefield">
+                <h2>Battlefield (@state.Battlefield.Count)</h2>
+
+                <h3>Nonland Permanents</h3>
+
+                <div class="game-card-grid">
+                    @foreach (var card in state.Battlefield.Where(c => !IsLand(c)))
+                    {
+                        @RenderCard(card)
+                    }
+                </div>
+
+                <h3>Lands (@state.Battlefield.Count(IsLand))</h3>
+
+                <div class="game-card-grid">
+                    @foreach (var card in state.Battlefield.Where(IsLand))
+                    {
+                        @RenderCard(card)
+                    }
+                </div>
+            </section>
+
+            <aside class="game-sidebar">
+
+                <section class="mana-pool">
+                    <h3>Mana Pool</h3>
+
+                    @foreach (string symbol in manaSymbols)
+                    {
+                        <div class="mana-counter">
+                            <span class="@($"mana-symbol mana-{symbol}")">
+                                @symbol
+                            </span>
+
+                            <strong>@state.Mana.GetMana(symbol)</strong>
+                        </div>
+                    }
+
+                    <div>Total: @state.Mana.Total</div>
+                </section>
+
+                <section class="card-actions">
+
+                    @if (selectedCard == null)
+                    {
+                        <h2>Card Actions</h2>
+
+                        <p>Select a card to view its available actions.</p>
+                    }
+                    else
+                    {
+                        <h2>@selectedCard.Name</h2>
+
+                        @if (!state.OpeningHandKept && state.Hand.Contains(selectedCard))
+                        {
+                            <button @onclick="BottomSelectedCard" disabled="@(state.CardsToBottom == 0)">
+                                Bottom Card
+                            </button>
+                        }
+
+                        @if (state.OpeningHandKept && !GameEnded)
+                        {
+                            @if (state.Hand.Contains(selectedCard) && IsLand(selectedCard))
+                            {
+                                <button @onclick="PlaySelectedLand" disabled="@(state.LandsPlayedThisTurn >= state.AllowedLandDrops)">
+                                    Play Land
+                                </button>
+                            }
+
+                            @if ((state.Hand.Contains(selectedCard) || state.CommandZone.Contains(selectedCard)) && !IsLand(selectedCard))
+                            {
+                                @if (selectedCard.Data.ManaCost?.Contains("{X}") == true)
+                                {
+                                    <label>
+                                        X Value:
+                                        <input type="number" min="0" @bind="xValue" />
+                                    </label>
+                                }
+
+                                <button @onclick="CastSelectedCard">
+                                    Cast
+                                </button>
+
+                                <button @onclick="AutoCastSelectedCard" disabled="@(!GoldfishService.CanAutoCast(state, selectedCard, xValue))">
+                                    Auto Cast
+                                </button>
+                            }
+
+                            @if (state.Battlefield.Contains(selectedCard))
+                            {
+                                var abilities = GoldfishService.GetManaAbilities(state, selectedCard);
+
+                                @for (int i = 0; i < abilities.Count; i++)
+                                {
+                                    int abilityIndex = i;
+
+                                    <button @onclick="() => ActivateManaAbility(abilityIndex)">
+                                        @abilities[i].Description
+                                    </button>
+                                }
+
+                                <button @onclick="ToggleTapped">
+                                    @(selectedCard.IsTapped ? "Untap" : "Tap")
+                                </button>
+
+                                @if (GoldfishService.GetAvailableAttackers(state).Contains(selectedCard))
+                                {
+                                    <h3>Combat</h3>
+
+                                    @for (int i = 0; i < state.Opponents.Count; i++)
+                                    {
+                                        int opponentIndex = i;
+
+                                        @if (!state.Opponents[i].IsDefeated)
+                                        {
+                                            <button @onclick="() => AttackOpponent(opponentIndex)">
+                                                Attack Opponent @(i + 1)
+                                            </button>
+                                        }
+                                    }
+                                }
+                            }
+
+                            <div class="manual-actions">
+                                <h3>Manual Actions</h3>
+
+                                <select @bind="destinationZone">
+                                    @foreach (CardZone zone in Enum.GetValues<CardZone>())
+                                    {
+                                        @if (zone != CardZone.CommandZone || selectedCard.IsCommander)
+                                        {
+                                            <option value="@zone">@zone</option>
+                                        }
+                                    }
+                                </select>
+
+                                @if (destinationZone == CardZone.Library)
+                                {
+                                    <label>
+                                        <input type="checkbox" @bind="bottomOfLibrary" />
+                                        Bottom of Library
+                                    </label>
+                                }
+
+                                <button @onclick="MoveSelectedCard">
+                                    Move Card
+                                </button>
+                            </div>
+                        }
+
+                        <button @onclick="ClearSelection">
+                            Close
+                        </button>
+                    }
+
+                </section>
+
+                @if (!string.IsNullOrWhiteSpace(actionMessage))
+                {
+                    <p class="action-message">@actionMessage</p>
+                }
+
+                @if (state.UnresolvedEffects.Count > 0)
+                {
+                    <section class="unresolved-effects">
+                        <h3>Unresolved Effects (@state.UnresolvedEffects.Count)</h3>
+
+                        @foreach (string effect in state.UnresolvedEffects)
+                        {
+                            <p>@effect</p>
+                        }
+
+                        <button @onclick="ClearUnresolvedEffects">
+                            Clear Effects
+                        </button>
+                    </section>
+                }
+
+            </aside>
+
+        </div>
+
+        <section class="hand-panel">
+            <h2>Hand (@state.Hand.Count)</h2>
+
+            @if (!state.OpeningHandKept && state.CardsToBottom > 0)
+            {
+                <p>Place @state.CardsToBottom card(s) on the bottom of your library.</p>
+            }
+
+            <div class="game-card-grid">
+                @foreach (var card in state.Hand)
+                {
+                    @RenderCard(card)
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private Deck? deck;
+    private SimulationState? state;
+
+    private Dictionary<DeckEntry, Card> cardDetails = new();
+
+    private SimulationSettings settings = new();
+    private Random random = new();
+
+    private SimulationCard? selectedCard;
+
+    private CardZone destinationZone = CardZone.Graveyard;
+
+    private bool isLoading = true;
+    private bool bottomOfLibrary;
+
+    private string errorMessage = "";
+    private string actionMessage = "";
+
+    private int xValue;
+
+    private readonly string[] manaSymbols = { "W", "U", "B", "R", "G", "C" };
+
+    private bool GameEnded => state?.HasWon == true || state?.HasLost == true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        errorMessage = "";
+        state = null;
+        selectedCard = null;
+
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+            string? userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                Navigation.NavigateTo("/account/login");
+                return;
+            }
+
+            deck = await DeckService.GetDeckAsync(Id, userId);
+
+            if (deck == null)
+            {
+                errorMessage = "Deck not found.";
+                return;
+            }
+
+            cardDetails = await ScryfallService.GetDeckCardsAsync(deck.Cards);
+
+            var missingCards = deck.Cards
+                .Where(c => c.Section == "Commander" || c.Section == "Main Deck")
+                .Where(c => !cardDetails.ContainsKey(c))
+                .Select(c => c.Name)
+                .ToList();
+
+            if (missingCards.Count > 0)
+            {
+                errorMessage = $"Missing card data: {string.Join(", ", missingCards)}";
+                return;
+            }
+
+            RestartGame();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void RestartGame()
+    {
+        state = GoldfishService.StartGame(cardDetails, settings);
+
+        selectedCard = null;
+        actionMessage = "";
+        xValue = 0;
+        bottomOfLibrary = false;
+        destinationZone = CardZone.Graveyard;
+    }
+
+    private void ReturnToDeck()
+    {
+        Navigation.NavigateTo($"/decks/{Id}");
+    }
+
+    private void Mulligan()
+    {
+        if (state == null)
+            return;
+
+        SetActionResult(GoldfishService.Mulligan(state, settings, random), "Mulligan completed.");
+
+        selectedCard = null;
+    }
+
+    private void KeepHand()
+    {
+        if (state == null)
+            return;
+
+        if (GoldfishService.KeepOpeningHand(state))
+        {
+            GoldfishService.NextTurn(state, settings);
+
+            actionMessage = "Opening hand kept.";
+        }
+    }
+
+    private void NextTurn()
+    {
+        if (state == null)
+            return;
+
+        GoldfishService.NextTurn(state, settings);
+
+        selectedCard = null;
+        actionMessage = $"Turn {state.Turn}";
+    }
+
+    private void DrawCard()
+    {
+        if (state == null)
+            return;
+
+        GoldfishService.DrawCards(state);
+
+        actionMessage = "Drew a card.";
+    }
+
+    private void SelectCard(SimulationCard card)
+    {
+        selectedCard = card;
+        xValue = 0;
+        actionMessage = "";
+        destinationZone = CardZone.Graveyard;
+        bottomOfLibrary = false;
+    }
+
+    private void ClearSelection()
+    {
+        selectedCard = null;
+    }
+
+    private void BottomSelectedCard()
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        SetActionResult(GoldfishService.BottomOpeningCard(state, selectedCard), "Card placed on bottom of library.");
+
+        selectedCard = null;
+    }
+
+    private void PlaySelectedLand()
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        SetActionResult(GoldfishService.PlayLand(state, selectedCard), $"Played {selectedCard.Name}.");
+    }
+
+    private void CastSelectedCard()
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        SetActionResult(GoldfishService.CastSpell(state, selectedCard, xValue), $"Cast {selectedCard.Name}.");
+    }
+
+    private void AutoCastSelectedCard()
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        SetActionResult(GoldfishService.AutoCast(state, selectedCard, xValue), $"Cast {selectedCard.Name}.");
+    }
+
+    private void ActivateManaAbility(int abilityIndex)
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        SetActionResult(GoldfishService.TapForMana(state, selectedCard, abilityIndex), "Mana ability activated.");
+    }
+
+    private void ToggleTapped()
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        bool tapped = !selectedCard.IsTapped;
+
+        SetActionResult(GoldfishService.SetTapped(state, selectedCard, tapped), $"{selectedCard.Name} {(tapped ? "tapped" : "untapped")}.");
+    }
+
+    private void AttackOpponent(int opponentIndex)
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        CombatResult result = GoldfishService.Attack(state, selectedCard, state.Opponents[opponentIndex], settings);
+
+        actionMessage = result.Successful
+            ? $"{selectedCard.Name} dealt {result.DamageDealt} damage."
+            : result.ErrorMessage;
+    }
+
+    private void EndCombat()
+    {
+        if (state == null)
+            return;
+
+        GoldfishService.EndCombat(state);
+
+        actionMessage = "Combat completed.";
+    }
+
+    private void MoveSelectedCard()
+    {
+        if (state == null || selectedCard == null)
+            return;
+
+        bool moved = GoldfishService.MoveCard(state, selectedCard, destinationZone, bottomOfLibrary);
+
+        SetActionResult(moved, $"Moved {selectedCard.Name} to {destinationZone}.");
+
+        if (moved)
+        {
+            selectedCard = null;
+        }
+    }
+
+    private void ClearUnresolvedEffects()
+    {
+        state?.UnresolvedEffects.Clear();
+    }
+
+    private void SetActionResult(bool success, string message)
+    {
+        actionMessage = success ? message : "Action could not be completed.";
+    }
+
+    private bool IsLand(SimulationCard card)
+    {
+        string typeLine = card.Data.Faces.Count > 0
+            ? card.Data.Faces[0].TypeLine
+            : card.Data.TypeLine;
+
+        return typeLine.Split('—')[0]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Contains("Land", StringComparer.OrdinalIgnoreCase);
+    }
+
+    private string GetCommanderName(Guid instanceId)
+    {
+        if (state == null)
+            return "Commander";
+
+        return state.CommandZone
+            .Concat(state.Battlefield)
+            .Concat(state.Hand)
+            .Concat(state.Graveyard)
+            .Concat(state.Exile)
+            .Concat(state.Library)
+            .FirstOrDefault(c => c.InstanceId == instanceId)?.Name ?? "Commander";
+    }
+
+    private RenderFragment RenderCard(SimulationCard card) => @<CardHoverPreview @key="card.InstanceId" Card="@card.Data">
+
+        <button class="game-card @(card.IsTapped ? "tapped" : "") @(selectedCard == card ? "selected" : "")"
+                @onclick="() => SelectCard(card)">
+
+            @if (!string.IsNullOrWhiteSpace(CardImages.GetFullImage(card.Data)))
+            {
+                <img src="@CardImages.GetFullImage(card.Data)"
+                     alt="@card.Name"
+                     draggable="false" />
+            }
+            else
+            {
+                <div class="card-placeholder">
+                    @card.Name
+                </div>
+            }
+
+            @if (card.IsTapped)
+            {
+                <small>Tapped</small>
+            }
+
+            @foreach (var counter in card.Counters)
+            {
+                <small>@counter.Key: @counter.Value</small>
+            }
+
+        </button>
+
+    </CardHoverPreview>;
+}

@@ -119,3 +119,34 @@ main {
         padding: 16px 18px;
     }
 }
+
+.page:has(::deep .goldfish-page) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+    .page:has(::deep .goldfish-page) main {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .page:has(::deep .goldfish-page) .top-row {
+        flex-shrink: 0;
+    }
+
+    .page:has(::deep .goldfish-page) .content {
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .page:has(::deep .goldfish-page) .site-footer {
+        display: none;
+    }

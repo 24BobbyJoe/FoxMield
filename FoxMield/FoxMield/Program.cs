@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
 using System.Security.Claims;
+using FoxMield.Components.Services.Simulation;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,7 +25,21 @@ builder.Services.AddScoped<DeckService>();
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CardAnalysisService>();
+<<<<<<< Updated upstream
 builder.Services.AddScoped<WinSpeedSimulator>();
+=======
+builder.Services.AddScoped<SimulationEngine>();
+builder.Services.AddScoped<WinSpeedService>();
+builder.Services.AddScoped<GoldfishService>();
+builder.Services.AddScoped<ManaService>();
+builder.Services.AddScoped<ManaPlanner>();
+builder.Services.AddScoped<SpellCastingService>();
+builder.Services.AddScoped<CardEffectParser>();
+builder.Services.AddScoped<CardEffectExecutor>();
+builder.Services.AddScoped<ZoneService>();
+builder.Services.AddScoped<PermanentService>();
+builder.Services.AddScoped<CombatService>();
+>>>>>>> Stashed changes
 
 builder.Services.AddAuthentication(
     CookieAuthenticationDefaults.AuthenticationScheme
