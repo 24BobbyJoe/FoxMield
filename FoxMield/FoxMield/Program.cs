@@ -25,9 +25,7 @@ builder.Services.AddScoped<DeckService>();
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CardAnalysisService>();
-<<<<<<< Updated upstream
 builder.Services.AddScoped<WinSpeedSimulator>();
-=======
 builder.Services.AddScoped<SimulationEngine>();
 builder.Services.AddScoped<WinSpeedService>();
 builder.Services.AddScoped<GoldfishService>();
@@ -39,7 +37,6 @@ builder.Services.AddScoped<CardEffectExecutor>();
 builder.Services.AddScoped<ZoneService>();
 builder.Services.AddScoped<PermanentService>();
 builder.Services.AddScoped<CombatService>();
->>>>>>> Stashed changes
 
 builder.Services.AddAuthentication(
     CookieAuthenticationDefaults.AuthenticationScheme
