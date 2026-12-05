@@ -197,3 +197,296 @@
         font-size: 26px;
     }
 }
+.wide-stat {
+    grid-column: 1 / -1;
+}
+
+.layout-badge {
+    display: inline-block;
+    padding: 8px 14px;
+    margin-bottom: 16px;
+    background-color: #19191d;
+    border: 1px solid #e03547;
+    border-radius: 6px;
+    color: #ff6474;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.complete-card-name {
+    color: #9999a3;
+    font-size: 14px;
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+}
+
+.face-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border-top: 1px solid #3a3a40;
+}
+
+.face-control-label {
+    color: #9999a3;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.face-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.face-button {
+    flex: 1;
+    padding: 12px 16px;
+    border: 1px solid #3a3a40;
+    border-radius: 8px;
+    background-color: #19191d;
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+    .face-button:hover {
+        background-color: #35353a;
+        border-color: #e03547;
+    }
+
+    .face-button.active {
+        background-color: #922534;
+        border-color: #e03547;
+    }
+
+.flip-card-button {
+    padding: 12px 20px;
+    background-color: #922534;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+    .flip-card-button:hover {
+        background-color: #c92838;
+    }
+
+.face-counter {
+    text-align: center;
+    font-size: 12px;
+    color: #9999a3;
+}
+
+.related-cards-section {
+    margin-top: 28px;
+}
+
+    .related-cards-section h2 {
+        font-size: 22px;
+        margin-bottom: 16px;
+    }
+
+.related-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    margin-bottom: 10px;
+    background-color: #19191d;
+    border: 1px solid #35353a;
+    border-radius: 8px;
+    color: #ffffff;
+    text-decoration: none;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+    .related-card:hover {
+        background-color: #303036;
+        border-color: #e03547;
+        color: #ffffff;
+    }
+
+.related-card-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+    .related-card-details span {
+        font-size: 12px;
+        color: #9999a3;
+    }
+
+.related-card-component {
+    font-size: 12px;
+    color: #ff6474;
+    text-align: right;
+}
+
+@media (max-width: 768px) {
+    .face-buttons {
+        flex-direction: column;
+    }
+
+    .related-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+.card-info-layout {
+    --card-accent: var(--fx-accent, #e03547);
+    --card-action: color-mix(in srgb, var(--card-accent) 70%, #15151a);
+    --card-action-hover: color-mix(in srgb, var(--card-accent) 84%, #15151a);
+    --card-accent-text: color-mix( in srgb, var(--card-accent) 65%, var(--fx-text, #f5f5f5) );
+    color: var(--fx-text, #f5f5f5);
+}
+
+.card-art-panel,
+.card-details {
+    background-color: var(--fx-panel, #242428);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .card-details h1,
+    .related-cards-section h2 {
+        color: var(--fx-heading, #ffffff);
+    }
+
+.no-artwork,
+.art-caption,
+.complete-card-name,
+.face-control-label,
+.face-counter {
+    color: var(--fx-muted, #9999a3);
+}
+
+    .art-caption a,
+    .not-found a {
+        color: var(--fx-accent, #e03547);
+    }
+
+        .art-caption a:hover,
+        .not-found a:hover {
+            color: var(--fx-accent-hover, #ff6474);
+        }
+
+.stat {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #35353a);
+    color: var(--fx-text, #f5f5f5);
+}
+
+.stat-label {
+    color: var(--fx-muted, #9999a3);
+}
+
+.stat > span:not(.stat-label) {
+    color: var(--fx-heading, #ffffff);
+}
+
+.oracle-text {
+    color: var(--fx-text, #e0e0e5);
+}
+
+.layout-badge {
+    background-color: var(--fx-accent-soft, rgba(224, 53, 71, 0.12));
+    border-color: var(--card-accent);
+    color: var(--card-accent-text);
+}
+
+.face-controls {
+    border-top-color: var(--fx-border, #3a3a40);
+}
+
+.face-button {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .face-button:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--card-accent);
+        color: var(--fx-heading, #ffffff);
+    }
+
+    .face-button.active {
+        background-color: var(--card-action);
+        border-color: var(--card-accent);
+        color: #ffffff;
+    }
+
+.flip-card-button {
+    background-color: var(--card-action);
+    border-color: var(--card-accent);
+    color: #ffffff;
+}
+
+    .flip-card-button:hover {
+        background-color: var(--card-action-hover);
+        border-color: var(--card-accent);
+        color: #ffffff;
+    }
+
+.related-card {
+    background-color: var(--fx-surface, #19191d);
+    border-color: var(--fx-border, #35353a);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .related-card:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--card-accent);
+        color: var(--fx-heading, #ffffff);
+    }
+
+.related-card-details span {
+    color: var(--fx-muted, #9999a3);
+}
+
+.related-card-component {
+    color: var(--card-accent-text);
+}
+
+.not-found {
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .not-found h1 {
+        color: var(--fx-heading, #ffffff);
+    }
+
+    .art-caption a:focus-visible,
+    .face-button:focus-visible,
+    .flip-card-button:focus-visible,
+    .related-card:focus-visible,
+    .not-found a:focus-visible {
+        outline: 2px solid var(--fx-accent, #e03547);
+        outline-offset: 3px;
+    }
+
+.page.theme-light .mana-black {
+    color: #ffffff;
+}
+
+.page.theme-light .mana-white,
+.page.theme-light .mana-blue,
+.page.theme-light .mana-red,
+.page.theme-light .mana-green,
+.page.theme-light .mana-generic {
+    border-color: rgba(0, 0, 0, 0.15);
+}

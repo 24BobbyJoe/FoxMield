@@ -1,0 +1,493 @@
+@page "/deck-create"
+@rendermode InteractiveServer
+
+@using FoxMield.Components.Models
+@using FoxMield.Components.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@using System.Text.Json
+
+@inject DeckService DeckService
+@inject ScryfallService ScryfallService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@inject IHttpClientFactory HttpClientFactory
+
+<PageTitle>Create Deck | FoxMield</PageTitle>
+
+<div class="deck-builder">
+
+    <h1>Create Commander Deck</h1>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="builder-error">
+            @errorMessage
+        </div>
+    }
+
+    <div class="builder-header">
+
+        <input @bind="deck.Name"
+               placeholder="Deck Name" />
+
+        <button @onclick="SaveDeck"
+                disabled="@isSaving">
+            @(isSaving ? "Saving..." : "Save Deck")
+        </button>
+
+    </div>
+
+    <div class="deck-progress">
+
+        <h3>@deck.TotalCards / 100 Cards</h3>
+
+        <progress value="@deck.TotalCards" max="100">
+        </progress>
+
+        <p>Commanders: @deck.CommanderCount</p>
+        <p>Main Deck: @deck.MainDeckCount</p>
+
+    </div>
+
+    <div class="builder-columns">
+
+        <section class="card-search-panel">
+
+            <h2>Card Search</h2>
+
+            <div class="search-controls">
+
+                <input @bind="searchName"
+                       @bind:event="oninput"
+                       placeholder="Enter card name..." />
+
+                <button @onclick="SearchCard"
+                        disabled="@isSearching">
+                    Search
+                </button>
+
+                <label>
+                    <input type="checkbox"
+                           @bind="showAllPrintings" />
+                    Show all printings
+                </label>
+
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(searchErrorMessage))
+            {
+                <p class="search-error">@searchErrorMessage</p>
+            }
+
+            @if(searchSuggestions.Count > 0)
+            {
+                <div class="search-suggestions">
+                    @foreach(string suggestion in searchSuggestions)
+                    {
+                        <button class="search-suggestion" @onclick="() => SelectCard(suggestion)" disabled@isSearching>
+                            @suggestion
+                        </button>
+                    }
+                </div>
+            }
+
+            @if (isSearching)
+            {
+                <p>Searching...</p>
+            }
+
+            @foreach (Card card in searchResults)
+            {
+                <div class="search-card">
+
+                    @if (card.ImageUris.TryGetValue(
+                        "normal", out var image))
+                    {
+                        <img src="@image.ToString()"
+                             alt="@card.Name" />
+                    }
+
+                    <div>
+
+                        <h3>@card.Name</h3>
+
+                        <p>
+                            @card.SetName
+                            (@card.SetCode.ToUpperInvariant()
+                            #@card.CollectorNumber)
+                        </p>
+
+                        <a href="@($"/card/id/{card.Id}")"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            View Card Information
+                        </a>
+
+                        <p>@card.TypeLine</p>
+
+                        <p>@card.ManaCost</p>
+
+                        <p>
+                            Color Identity:
+                            @(string.IsNullOrEmpty(card.ColorIdentity)
+                                ? "Colorless"
+                                : card.ColorIdentity)
+                        </p>
+
+                        <button @onclick='() => AddCard(card, "Commander")' disabled="@(!CanBeCommander(card))">
+                            Add as Commander
+                        </button>
+
+                        <button @onclick='() => AddCard(card, "Main Deck")' disabled="@(!card.Legality || !HasValidColorIdentity(card))">
+                            Add to Main Deck
+                        </button>
+
+                    </div>
+
+                </div>
+            }
+
+        </section>
+
+        <section class="deck-contents-panel">
+
+            <h2>Deck Contents</h2>
+
+            @foreach (string sectionName in sections)
+            {
+                var entries = deck.Cards
+                    .Where(c => c.Section == sectionName)
+                    .OrderBy(c => c.Name)
+                    .ToList();
+
+                <div class="deck-section">
+
+                    <h3>
+                        @sectionName
+                        (@entries.Sum(c => c.Quantity))
+                    </h3>
+
+                    @foreach (DeckEntry entry in entries)
+                    {
+                        <div class="builder-card-row">
+
+                            <span>@entry.Quantity x</span>
+
+                            <span class="card-name">
+                                @entry.Name
+                                @if (!string.IsNullOrWhiteSpace(entry.SetCode))
+                                {
+                                    <small>
+                                        (@entry.SetCode.ToUpperInvariant()
+                                        #@entry.CollectorNumber)
+                                    </small>
+                                }
+                            </span>
+
+                            <button @onclick="() => DecreaseQuantity(entry)">
+                                -
+                            </button>
+
+                            <button @onclick="() => IncreaseQuantity(entry)"
+                                    disabled="@(entry.Section == "Commander")">
+                                +
+                            </button>
+
+                            <button @onclick="() => RemoveCard(entry)">
+                                Remove
+                            </button>
+
+                        </div>
+                    }
+
+                </div>
+            }
+
+        </section>
+
+    </div>
+
+</div>
+
+@code {
+    private Deck deck = new();
+
+    private string userId = "";
+
+    private string searchName = "";
+
+    private string errorMessage = "";
+
+    private bool isSearching;
+
+    private bool isSaving;
+
+    private List<Card> searchResults = new();
+
+    private bool showAllPrintings;
+
+    private List<string> searchSuggestions = new();
+
+    private string searchErrorMessage = "";
+
+    private readonly Dictionary<string, Card> addedCards = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly string[] sections =
+    {
+        "Commander",
+        "Main Deck"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider
+            .GetAuthenticationStateAsync();
+
+        userId = authState.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            Navigation.NavigateTo("/login");
+        }
+    }
+
+    private async Task SearchCard()
+    {
+        if (isSearching)
+        {
+            return;
+        }
+
+        if (searchName.Trim().Length < 3)
+        {
+            errorMessage = "Enter at least 3 characters.";
+            return;
+        }
+
+        searchErrorMessage = "";
+        isSearching = true;
+        searchResults.Clear();
+        searchSuggestions.Clear();
+
+        try
+        {
+            using var client = HttpClientFactory.CreateClient();
+
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("FoxMield/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+
+            string url = $"https://api.scryfall.com/cards/autocomplete?q={Uri.EscapeDataString(searchName.Trim())}";
+
+            string json = await client.GetStringAsync(url);
+
+            using var document = JsonDocument.Parse(json);
+
+            searchSuggestions = document.RootElement.GetProperty("data").EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x != "").ToList();
+
+            if(searchSuggestions.Count == 0)
+            {
+                searchErrorMessage = "No matching cards found.";
+            }
+        }
+        catch (Exception)
+        {
+            searchErrorMessage = "Unable to sarch for cards.";
+        }
+        finally
+        {
+            isSearching = false;
+        }
+    }
+
+    private async Task SelectCard(string cardname)
+    {
+        searchName = cardname;
+        searchSuggestions.Clear();
+        searchResults.Clear();
+        errorMessage = "";
+        isSearching = true;
+
+        try
+        {
+            searchResults = await ScryfallService.GetCardsByNames(new List<string> { cardname });
+            searchResults =
+                await ScryfallService.SearchSelectableCardsAsync(
+                    searchName,
+                    showAllPrintings
+                );
+
+            if(searchResults.Count == 0)
+            {
+                errorMessage = "Unable to find the selected card.";
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to retrieve card information.";
+        }
+        finally
+        {
+            isSearching = false;
+        }
+    }
+
+    private void AddCard(Card card, string sectionName)
+    {
+        errorMessage = "";
+
+        if(!card.Legality)
+        {
+            errorMessage = $"{card.Name} is not legal in Commander.";
+            return;
+        }
+
+        if(sectionName == "Commander" && !CanBeCommander(card))
+        {
+            errorMessage = $"{card.Name} cannot be your commander.";
+            return;
+        }
+
+        if(sectionName == "Main Deck" && !HasValidColorIdentity(card))
+        {
+            errorMessage = $"{card.Name} is outside your commander's color identity.";
+            return;
+        }
+
+        addedCards[card.Name] = card;
+        deck.Cards.Add(new DeckEntry
+            {
+                CardId = card.Id == Guid.Empty
+                    ? null
+                    : card.Id,
+
+                OracleId = card.OracleId,
+                Name = card.Name,
+                SetCode = card.SetCode,
+                CollectorNumber = card.CollectorNumber,
+                Quantity = 1,
+                Section = sectionName
+            });
+    }
+
+    private void IncreaseQuantity(DeckEntry entry)
+    {
+        if (entry.Section != "Commander")
+        {
+            entry.Quantity++;
+        }
+    }
+
+    private void DecreaseQuantity(DeckEntry entry)
+    {
+        entry.Quantity--;
+
+        if (entry.Quantity <= 0)
+        {
+            deck.Cards.Remove(entry);
+        }
+    }
+
+    private void RemoveCard(DeckEntry entry)
+    {
+        deck.Cards.Remove(entry);
+    }
+
+    private Guid? savedDeckId;
+
+    private async Task SaveDeck()
+    {
+        errorMessage = "";
+
+        if (isSaving)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(deck.Name))
+        {
+            errorMessage = "Please enter a deck name.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            if (savedDeckId == null)
+            {
+                Deck savedDeck = await DeckService.CreateDeckAsync(
+                    deck.Name,
+                    deck.Cards,
+                    userId
+                );
+
+                savedDeckId = savedDeck.Id;
+                deck = savedDeck;
+            }
+            else
+            {
+                bool updated = await DeckService.UpdateDeckAsync(
+                    deck,
+                    userId
+                );
+
+                if (!updated)
+                {
+                    errorMessage = "Unable to update deck.";
+                    return;
+                }
+            }
+
+            Navigation.NavigateTo($"/decks/{deck.Id}");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to save deck.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private bool CanBeCommander(Card card)
+    {
+        if (!card.Legality)
+            return false;
+
+        string frontType = card.TypeLine.Split("//")[0].Split('_')[0];
+
+        bool isLegendary = frontType.Contains("Legendary");
+        bool isCreature = frontType.Contains("Creature");
+
+        bool hasCommanderAbility = card.OracleText?.Contains("can be your commander", StringComparison.OrdinalIgnoreCase) == true;
+
+        bool isbackground = isLegendary && card.TypeLine.Contains("Background");
+
+        return (isLegendary && isCreature) || hasCommanderAbility || isbackground;
+    }
+
+    private bool HasValidColorIdentity(Card card)
+    {
+        var commanders = deck.Cards.Where(c => c.Section == "Commander").ToList();
+
+        if (commanders.Count == 0)
+            return true;
+
+            var allowedColors = commanders.SelectMany(c => addedCards[c.Name].ColorIdentity).ToHashSet();
+
+            return card.ColorIdentity.All(color => allowedColors.Contains(color));
+    }
+}

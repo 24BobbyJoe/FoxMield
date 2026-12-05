@@ -1,0 +1,48 @@
+﻿.card-hover-target {
+    display: inline-block;
+    max-width: 100%;
+}
+
+.card-hover-preview {
+    display: block;
+    position: fixed;
+    top: 50%;
+    right: 24px;
+    transform: translateY(-50%) translateX(12px);
+    width: 280px;
+    max-width: 24vw;
+    z-index: 1500;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+}
+
+    .card-hover-preview img {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 80vh;
+        object-fit: contain;
+        border-radius: 12px;
+        filter: drop-shadow( 0 8px 20px rgba(0, 0, 0, 0.65) );
+    }
+
+.card-hover-target:hover > .card-hover-preview,
+.card-hover-target:focus-within > .card-hover-preview {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+}
+
+@media (max-width: 900px), (hover: none) {
+    .card-hover-preview {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card-hover-preview {
+        transition: none;
+    }
+}

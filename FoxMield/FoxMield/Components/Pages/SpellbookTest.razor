@@ -1,0 +1,65 @@
+﻿@page "/spellbook-test"
+@rendermode InteractiveServer
+@using FoxMield.Components
+@using FoxMield.Components.Models
+@using FoxMield.Components.Services
+@inject CommanderSpellbookService SpellbookService
+
+<PageTitle>Spellbook API Test</PageTitle>
+
+<div class="spellbook-test">
+    <h1>Commander Spellbook API Test</h1>
+
+    <button class="test-button" @onclick="TestApi" disabled="@isLoading">
+        @(isLoading ? "Testing..." : "Test API")
+    </button>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="test-error">
+            @errorMessage
+        </div>
+    }
+
+    @if (combos != null)
+    {
+        <ComboDisplay Combos="@combos" CurrentDeck="@testDeck" />
+    }
+</div>
+
+@code {
+    private SpellbookResults? combos;
+    private string errorMessage = "";
+    private bool isLoading;
+
+    private Deck testDeck = new()
+    {
+        Name = "Spellbook Test",
+        Cards = new()
+        {
+            new DeckEntry { Name = "Zhulodok, Void Gorger", Quantity = 1, Section = "Commander" },
+            new DeckEntry { Name = "Basalt Monolith", Quantity = 1, Section = "Main Deck" },
+            new DeckEntry { Name = "Rings of Brighthearth", Quantity = 1, Section = "Main Deck" }
+        }
+    };
+
+    private async Task TestApi()
+    {
+        isLoading = true;
+        errorMessage = "";
+        combos = null;
+
+        try
+        {
+            combos = await SpellbookService.FindCombosAsync(testDeck);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

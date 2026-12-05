@@ -1,0 +1,216 @@
+.page {
+    --fx-accent: #e03547;
+    --fx-accent-hover: color-mix(in srgb, var(--fx-accent) 80%, white);
+    --fx-accent-soft: color-mix(in srgb, var(--fx-accent) 12%, transparent);
+    --fx-background: #101013;
+    --fx-surface: #19191d;
+    --fx-panel: #242428;
+    --fx-input: #19191d;
+    --fx-border: #3a3a40;
+    --fx-text: #f5f5f5;
+    --fx-heading: #ffffff;
+    --fx-muted: #b8b8bf;
+    --fx-hover: #302025;
+    background-color: var(--fx-background);
+    color: var(--fx-text);
+}
+
+    .page.theme-light {
+        --fx-background: #f3f4f8;
+        --fx-surface: #e8eaf0;
+        --fx-panel: #ffffff;
+        --fx-input: #f8f9fc;
+        --fx-border: #d5d8e0;
+        --fx-text: #20232a;
+        --fx-heading: #111827;
+        --fx-muted: #586174;
+        --fx-hover: color-mix(in srgb, var(--fx-accent) 10%, white);
+        color-scheme: light;
+    }
+
+    .page.theme-dark {
+        color-scheme: dark;
+    }
+
+    .page main {
+        background-color: var(--fx-background);
+        color: var(--fx-text);
+    }
+
+    .page .sidebar,
+    .page .top-row,
+    .page .site-footer,
+    .page .nav-scrollable {
+        background-color: var(--fx-surface);
+        border-color: var(--fx-border);
+    }
+
+    .page .navbar-brand {
+        color: var(--fx-heading);
+    }
+
+        .page .navbar-brand:hover {
+            color: var(--fx-accent);
+        }
+
+    .page .nav-item .nav-link:hover {
+        border-left-color: var(--fx-accent);
+        background-color: var(--fx-accent-soft);
+        color: var(--fx-heading);
+    }
+
+    .page .nav-item .nav-link.active {
+        border-left-color: var(--fx-accent);
+        background-color: var(--fx-accent-soft);
+        color: var(--fx-heading);
+    }
+
+    .page.theme-light .nav-item .nav-link {
+        color: var(--fx-muted);
+    }
+
+        .page.theme-light .nav-item .nav-link:hover,
+        .page.theme-light .nav-item .nav-link.active {
+            color: var(--fx-heading);
+        }
+
+    .page .home-card {
+        background-color: var(--fx-panel);
+        border-color: var(--fx-border);
+        color: var(--fx-heading);
+    }
+
+    .page .deck-card {
+        border-color: var(--fx-accent);
+    }
+
+        .page .deck-card:hover,
+        .page a.small-card:hover {
+            background-color: var(--fx-hover);
+            border-color: var(--fx-accent);
+            color: var(--fx-heading);
+        }
+
+        .page .deck-card:focus-visible,
+        .page a.small-card:focus-visible {
+            outline-color: var(--fx-accent);
+        }
+
+    .page.theme-light .home-card h1,
+    .page.theme-light .home-card h2,
+    .page.theme-light .home-welcome h1 {
+        color: var(--fx-heading);
+    }
+
+    .page.theme-light .home-card p,
+    .page.theme-light .home-welcome p {
+        color: var(--fx-muted);
+    }
+
+    .page .home-welcome .tagline {
+        color: var(--fx-accent);
+    }
+
+    .page.theme-light .account-dropdown-menu {
+        background-color: var(--fx-panel);
+        border-color: var(--fx-border);
+    }
+
+        .page.theme-light .account-dropdown-menu a,
+        .page.theme-light .account-dropdown-menu button,
+        .page.theme-light .account-dropdown summary {
+            color: var(--fx-text);
+        }
+
+            .page.theme-light .account-dropdown-menu a:hover,
+            .page.theme-light .account-dropdown-menu button:hover {
+                background-color: var(--fx-hover);
+            }
+
+    .page .account-dropdown summary {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 18px;
+        background-color: var(--fx-panel, #242428);
+        color: var(--fx-heading, #ffffff);
+        border: 1px solid var(--fx-border, #3a3a40);
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.2s, border-color 0.2s;
+    }
+
+        .page .account-dropdown summary:hover {
+            background-color: var(--fx-hover, #302025);
+            border-color: var(--fx-accent, #e03547);
+            color: var(--fx-heading, #ffffff);
+        }
+
+    .page .account-dropdown details[open] > summary {
+        background-color: var(--fx-accent-soft);
+        border-color: var(--fx-accent, #e03547);
+        color: var(--fx-heading, #ffffff);
+    }
+
+    .page .account-dropdown summary:focus-visible {
+        outline: 2px solid var(--fx-accent, #e03547);
+        outline-offset: 3px;
+    }
+
+    .page .account-dropdown-menu {
+        background-color: var(--fx-panel, #242428);
+        border: 1px solid var(--fx-border, #3a3a40);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        color: var(--fx-text, #f5f5f5);
+        margin-top: 8px;
+    }
+
+        .page .account-dropdown-menu a,
+        .page .account-dropdown-menu button {
+            color: var(--fx-text, #f5f5f5);
+            background-color: transparent;
+            border-radius: 6px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+            .page .account-dropdown-menu a:hover,
+            .page .account-dropdown-menu button:hover {
+                background-color: var(--fx-accent-soft);
+                color: var(--fx-heading, #ffffff);
+            }
+
+            .page .account-dropdown-menu a:focus-visible,
+            .page .account-dropdown-menu button:focus-visible {
+                outline: 2px solid var(--fx-accent, #e03547);
+                outline-offset: 2px;
+            }
+
+    .page .account-status {
+        color: var(--fx-muted, #b8b8bf);
+        border-bottom: 1px solid var(--fx-border, #3a3a40);
+    }
+
+    .page.popup-custom .card-hover-preview {
+        --popup-width: min(280px, 24vw);
+        --popup-height: min(80dvh, calc(var(--popup-width) * 1.4));
+        position: fixed;
+        width: var(--popup-width);
+        max-width: 24vw;
+        right: auto;
+        left: calc((100vw - var(--popup-width)) * var(--fx-popup-x, 0));
+        top: calc((100dvh - var(--popup-height)) * var(--fx-popup-y, 0.5));
+        transform: translateX(12px);
+    }
+
+    .page.popup-custom .card-hover-target:hover > .card-hover-preview,
+    .page.popup-custom .card-hover-target:focus-within > .card-hover-preview {
+        transform: translateX(0);
+    }
+
+@media (max-width: 900px), (hover: none) {
+    .page.popup-custom .card-hover-preview {
+        display: none;
+    }
+}

@@ -1,0 +1,59 @@
+﻿@using FoxMield.Components.Models
+
+<div class="card-image-grid">
+
+    @foreach (DeckEntry entry in Entries)
+    {
+        string? imageUrl = CardImages.GetFullImage(
+            ResolveCard?.Invoke(entry));
+
+        <div class="card-image-tile" @key="entry">
+
+            <a href="@ResolveUrl?.Invoke(entry)"
+               class="card-image-link"
+               aria-label="@entry.Name">
+
+                @if (!string.IsNullOrWhiteSpace(imageUrl))
+                {
+                    <img src="@imageUrl"
+                         alt="@entry.Name"
+                         loading="lazy" />
+                }
+                else
+                {
+                    <div class="card-image-placeholder">
+                        @entry.Name
+                    </div>
+                }
+
+                <span class="card-image-quantity">
+                    @entry.Quantity x
+                </span>
+
+            </a>
+
+            @if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                 !string.IsNullOrWhiteSpace(entry.CollectorNumber))
+            {
+                <span class="card-image-printing">
+                    @entry.SetCode.ToUpperInvariant()
+                    #@entry.CollectorNumber
+                </span>
+            }
+
+        </div>
+    }
+
+</div>
+
+@code {
+    [Parameter]
+    public IEnumerable<DeckEntry> Entries { get; set; } =
+        Enumerable.Empty<DeckEntry>();
+
+    [Parameter]
+    public Func<DeckEntry, Card?>? ResolveCard { get; set; }
+
+    [Parameter]
+    public Func<DeckEntry, string>? ResolveUrl { get; set; }
+}

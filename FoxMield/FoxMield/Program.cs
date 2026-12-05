@@ -16,7 +16,6 @@ BsonSerializer.RegisterSerializer(
     new GuidSerializer(GuidRepresentation.Standard)
 );
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -37,6 +36,7 @@ builder.Services.AddScoped<CardEffectExecutor>();
 builder.Services.AddScoped<ZoneService>();
 builder.Services.AddScoped<PermanentService>();
 builder.Services.AddScoped<CombatService>();
+builder.Services.AddScoped<UserPreferencesService>();
 
 builder.Services.AddAuthentication(
     CookieAuthenticationDefaults.AuthenticationScheme
@@ -60,6 +60,13 @@ builder.Services.AddHttpClient<ScryfallService>(client =>
 {
     client.BaseAddress = new Uri("https://api.scryfall.com/");
     client.DefaultRequestHeaders.Add("User-Agent", "FoxMield/1.0");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+});
+
+builder.Services.AddHttpClient<CommanderSpellbookService>(client =>
+{
+    client.BaseAddress = new Uri("https://backend.commanderspellbook.com/");
+    client.DefaultRequestHeaders.Add("User-Agant", "FoxMield/1.0");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 

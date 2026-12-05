@@ -284,3 +284,215 @@
         padding: 40px 20px;
     }
 }
+
+.deck-list-card {
+    position: relative;
+}
+
+.deck-card-view-link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}
+
+    .deck-card-view-link:focus-visible {
+        outline: 2px solid #e03547;
+        outline-offset: 4px;
+    }
+
+.deck-editor-button {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 18px;
+    background: #922534;
+    border: 1px solid #922534;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+    .deck-editor-button:hover {
+        background: #c92838;
+        border-color: #c92838;
+        color: #ffffff;
+    }
+
+    .deck-editor-button:focus-visible {
+        outline: 2px solid #e03547;
+        outline-offset: 4px;
+    }
+
+.decks-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.decks-export-button,
+.deck-export-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 18px;
+    background: #35353a;
+    border: 1px solid #55555e;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 8px;
+    white-space: nowrap;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+    .decks-export-button:hover,
+    .deck-export-button:hover {
+        background: #484850;
+        border-color: #e03547;
+        color: #ffffff;
+    }
+
+.deck-export-button {
+    position: relative;
+    z-index: 2;
+}
+
+    .decks-export-button:focus-visible,
+    .deck-export-button:focus-visible {
+        outline: 2px solid #e03547;
+        outline-offset: 4px;
+    }
+
+@media (max-width: 600px) {
+    .decks-header-actions {
+        width: 100%;
+    }
+}
+
+.my-decks-page {
+    --deck-action: color-mix(in srgb, var(--fx-accent, #e03547) 68%, #15151a);
+    --deck-action-hover: color-mix(in srgb, var(--fx-accent, #e03547) 84%, #15151a);
+    color: var(--fx-text, #f5f5f5);
+}
+
+.decks-page-header h1,
+.decks-summary h2,
+.deck-list-main h3,
+.deck-stat-value,
+.decks-empty-state h2 {
+    color: var(--fx-heading, #ffffff);
+}
+
+.decks-page-header p,
+.decks-summary span,
+.deck-commander p,
+.decks-empty-state p {
+    color: var(--fx-muted, #b8b8bf);
+}
+
+.deck-stat-label,
+.deck-import-date {
+    color: var(--fx-muted, #9999a3);
+}
+
+.decks-summary {
+    border-bottom-color: var(--fx-border, #3a3a40);
+}
+
+.deck-list-card,
+.decks-empty-state {
+    background-color: var(--fx-panel, #242428);
+    border-color: var(--fx-border, #3a3a40);
+    color: var(--fx-text, #f5f5f5);
+}
+
+    .deck-list-card:hover {
+        background-color: var(--fx-hover, #302025);
+        border-color: var(--fx-accent, #e03547);
+        color: var(--fx-text, #f5f5f5);
+    }
+
+.deck-label,
+.deck-card-arrow {
+    color: var(--fx-accent, #e03547);
+}
+
+.decks-import-button,
+.deck-editor-button {
+    background-color: var(--deck-action);
+    border-color: var(--deck-action);
+    color: #ffffff;
+}
+
+    .decks-import-button:hover,
+    .deck-editor-button:hover {
+        background-color: var(--deck-action-hover);
+        border-color: var(--deck-action-hover);
+        color: #ffffff;
+    }
+
+.decks-export-button,
+.deck-export-button {
+    color: var(--fx-heading, #ffffff);
+}
+
+    .decks-export-button:hover,
+    .deck-export-button:hover {
+        border-color: var(--fx-accent, #e03547);
+        color: var(--fx-heading, #ffffff);
+    }
+
+    .decks-import-button:focus-visible,
+    .deck-editor-button:focus-visible,
+    .deck-export-button:focus-visible,
+    .decks-export-button:focus-visible,
+    .deck-card-view-link:focus-visible,
+    .deck-list-card:focus-visible {
+        outline-color: var(--fx-accent, #e03547);
+    }
+
+.page.theme-light .my-decks-page {
+    --deck-action: color-mix(in srgb, var(--fx-accent, #e03547) 64%, #111827);
+    --deck-action-hover: color-mix(in srgb, var(--fx-accent, #e03547) 79%, #111827);
+}
+
+.page.theme-light .deck-label,
+.page.theme-light .deck-card-arrow {
+    color: color-mix(in srgb, var(--fx-accent, #e03547) 65%, #111827);
+}
+
+.page.theme-light .decks-export-button,
+.page.theme-light .deck-export-button {
+    background-color: var(--fx-panel);
+    border-color: var(--fx-border);
+    color: var(--fx-heading);
+}
+
+    .page.theme-light .decks-export-button:hover,
+    .page.theme-light .deck-export-button:hover {
+        background-color: var(--fx-hover);
+        border-color: var(--fx-accent);
+        color: var(--fx-heading);
+    }
+
+.page.theme-light .deck-count-complete {
+    color: #166534;
+    background-color: #dcfce7;
+    border-color: #86efac;
+}
+
+.page.theme-light .deck-count-incomplete {
+    color: #9f2434;
+    background-color: #ffe4e6;
+    border-color: #fda4af;
+}

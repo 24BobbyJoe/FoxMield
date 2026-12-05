@@ -1,15 +1,21 @@
-﻿
 @page "/decks/{Id:guid}"
 @rendermode InteractiveServer
 
+@using System.Text.RegularExpressions
+@using FoxMield.Components
 @using FoxMield.Components.Models
 @using FoxMield.Components.Services
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Security.Claims
+@using System.Diagnostics
 
 @inject DeckService DeckService
+@inject UserPreferencesService PreferencesService
+@inject ScryfallService ScryfallService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
+@inject CommanderSpellbookService SpellbookService
+@inject ILogger<DeckDetails> Logger
 
 <PageTitle>@(deck?.Name ?? "Deck Not Found") | FoxMield</PageTitle>
 
@@ -19,36 +25,26 @@
         ← Back to My Decks
     </a>
 
-    @if (deck == null)
+    @if (deck is null)
     {
         <div class="deck-not-found">
             <h1>Deck Not Found</h1>
-
-            <p>
-                This deck could not be found
-                in your library.
-            </p>
-
-            <a href="/decks">
-                Return to My Decks
-            </a>
+            <p>This deck could not be found in your library.</p>
+            <a href="/decks">Return to My Decks</a>
         </div>
     }
-    else
+
+    @if (deck is not null)
     {
         <div class="deck-details-header">
 
             <div class="deck-details-title">
                 <p class="deck-label">COMMANDER DECK</p>
-
                 <h1>@deck.Name</h1>
 
                 <p class="deck-import-date">
-                    Imported
-                    @deck.ImportedAt.ToLocalTime().ToString("MMMM d, yyyy")
+                    Imported @deck.ImportedAt.ToLocalTime().ToString("MMMM d, yyyy")
                 </p>
-<<<<<<< Updated upstream
-=======
 
                 <button class="analyze-combo-button" @onclick="OpenGoldfish">
                     Goldfish Deck
@@ -69,8 +65,6 @@
                         disabled="@isDeleting">
                     Delete Deck
                 </button>
-
->>>>>>> Stashed changes
             </div>
 
             <div class="deck-details-stats">
@@ -92,6 +86,20 @@
 
         </div>
 
+        @if (isLoadingCards)
+        {
+            <div class="deck-loading">
+                Loading card information from Scryfall...
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(cardLoadError))
+        {
+            <div class="deck-load-error" role="alert">
+                @cardLoadError
+            </div>
+        }
+
         <section class="deck-commander-section">
 
             <h2>Commander</h2>
@@ -105,16 +113,65 @@
                 @foreach (DeckEntry commander in deck.Cards
                     .Where(c => c.Section == "Commander"))
                 {
+                    string? imageUrl = GetCommanderImage(commander);
+
                     <div class="deck-commander-card">
 
-                        <span class="deck-card-quantity">
-                            @commander.Quantity x
-                        </span>
+                        @if (imageUrl != null)
+                        {
+                            <a href="@GetCardUrl(commander)"
+                               class="commander-image-link">
 
-                        <a href="@GetCardUrl(commander.Name)"
-                           class="deck-card-link">
-                            @commander.Name
-                        </a>
+                                <img src="@imageUrl"
+                                     alt="Full card image of @commander.Name"
+                                     class="commander-full-image" />
+
+                            </a>
+                        }
+                        else
+                        {
+                            <div class="commander-image-placeholder">
+                                @(isLoadingCards
+                                    ? "Loading image..."
+                                    : "Card image unavailable")
+                            </div>
+                        }
+
+                        <div class="commander-information">
+
+                            <span class="deck-label">COMMANDER</span>
+
+                            <h3>
+                                <CardHoverPreview Card="@GetCard(commander)">
+
+                                    <a href="@GetCardUrl(commander)"
+                                       class="deck-card-link">
+                                        @commander.Name
+                                    </a>
+
+                                </CardHoverPreview>
+                            </h3>
+
+                            <p>Quantity: @commander.Quantity</p>
+
+                            @if (!string.IsNullOrWhiteSpace(commander.SetCode) && !string.IsNullOrWhiteSpace(commander.CollectorNumber))
+                            {
+                                <p class="deck-printing-label">
+                                    @commander.SetCode.ToUpperInvariant()
+                                    #@commander.CollectorNumber
+                                </p>
+                            }
+
+                            @if (GetCard(commander) is Card commanderData)
+                            {
+                                <p>@commanderData.TypeLine</p>
+
+                                <p>
+                                    Mana Value: @commanderData.Cmc
+                                </p>
+                            }
+
+                        </div>
 
                     </div>
                 }
@@ -148,8 +205,276 @@
 
         </div>
 
+        <section class="deck-mana-section">
+
+            <div class="deck-section-header">
+
+                <div>
+                    <h2>Mana Curve</h2>
+                    <p>
+                        Nonland cards in the main deck,
+                        excluding commanders.
+                    </p>
+                </div>
+
+            </div>
+
+            @if (isLoadingCards)
+            {
+                <p class="deck-chart-message">
+                    Calculating mana curve...
+                </p>
+            }
+            else
+            {
+                int[] curve = GetManaCurve();
+
+                int maxCount = Math.Max(1, curve.Max());
+
+                <div class="mana-chart-container">
+
+                    <svg class="mana-curve-svg"
+                         viewBox="0 0 700 245"
+                         role="img"
+                         aria-label="Mana curve showing the number of cards at each mana value">
+
+                        <title>Deck Mana Curve</title>
+
+                        <line x1="40" y1="50"
+                              x2="680" y2="50"
+                              class="mana-grid-line" />
+
+                        <line x1="40" y1="100"
+                              x2="680" y2="100"
+                              class="mana-grid-line" />
+
+                        <line x1="40" y1="150"
+                              x2="680" y2="150"
+                              class="mana-grid-line" />
+
+                        <line x1="40" y1="200"
+                              x2="680" y2="200"
+                              class="mana-axis-line" />
+
+                        @for (int i = 0; i < 8; i++)
+                        {
+                            int count = curve[i];
+
+                            double x = 50 + i * 79;
+                            double height = (double)count / maxCount * 145;
+                            double y = 200 - height;
+
+                            <rect x="@x"
+                                  y="@y"
+                                  width="55"
+                                  height="@height"
+                                  rx="5"
+                                  class="mana-curve-bar">
+
+                                <title>
+                                    Mana Value @(i == 7 ? "7+" : i.ToString()):
+                                    @count cards
+                                </title>
+
+                            </rect>
+                           
+                            <text>
+                                <text x="@(x + 27.5)"
+                                      y="@(y - 8)"
+                                      text-anchor="middle"
+                                      class="mana-bar-count">
+                                    @count
+                                </text>
+                            </text>
+
+                            <text>
+                                <text x="@(x + 27.5)"
+                                      y="222"
+                                      text-anchor="middle"
+                                      class="mana-bar-label">
+                                    @(i == 7 ? "7+" : i.ToString())
+                                </text>
+                            </text>
+                        }
+
+                    </svg>
+
+                    <p class="mana-chart-caption">
+                        Mana Value
+                    </p>
+
+                </div>
+
+                <div class="mana-chart-summary">
+                    <span>
+                        @curve.Sum() nonland cards included
+                    </span>
+
+                    <span>
+                        @deck.MainDeckCount total main deck cards
+                    </span>
+                </div>
+
+                @if (deck.Cards.Any(c =>
+                    c.Section == "Main Deck" &&
+                    !cardDetails.ContainsKey(c)))
+                {
+                    <p class="deck-chart-message">
+                        Some cards could not be retrieved from Scryfall.
+                        They are omitted from the mana curve.
+                    </p>
+                }
+            }
+
+        </section>
+
+        <section class="deck-combo-section">
+            <h2>Commander Combos</h2>
+
+            <button class="analyze-combo-button" @onclick="AnalyzeCombos" disabled="@isAnalyzingCombos">
+                @(isAnalyzingCombos ? "Analyzing..." : "Analyze Combos")
+            </button>
+
+            @if (!string.IsNullOrWhiteSpace(comboErrorMessage))
+            {
+                <p class="combo-error">@comboErrorMessage</p>
+            }
+
+            @if (comboResults != null)
+            {
+                <ComboDisplay Combos="@comboResults" CurrentDeck="@deck" />
+            }
+        </section>
+
+        <div class="deck-type-heading">
+
+            <div class="deck-type-heading-content">
+
+                <div>
+                    <h2>Cards by Type</h2>
+
+                    <p>
+                        Main deck cards organized by their primary card type.
+                    </p>
+                </div>
+
+                <div class="deck-view-toggle">
+
+                    <button type="button"
+                            class="deck-view-button @(!showImageView ? "active" : "")"
+                            aria-pressed="@(!showImageView)"
+                            @onclick="() => showImageView = false">
+                        List View
+                    </button>
+
+                    <button type="button"
+                            class="deck-view-button @(showImageView ? "active" : "")"
+                            aria-pressed="@showImageView"
+                            @onclick="() => showImageView = true">
+                        Image View
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        @if (isLoadingCards)
+        {
+            <p class="deck-chart-message">
+                Organizing cards by type...
+            </p>
+        }
+        else
+        {
+            @foreach (string type in CardTypeOrder)
+            {
+                List<DeckEntry> matchingCards = deck.Cards
+                    .Where(c => c.Section == "Main Deck" &&
+                                GetPrimaryType(c) == type)
+                    .OrderBy(c => c.Name)
+                    .ToList();
+
+                if (matchingCards.Count > 0)
+                {
+                    <section class="deck-cards-section">
+
+                        <div class="deck-section-header">
+
+                            <h2>@type</h2>
+
+                            <span>
+                                @matchingCards.Sum(c => c.Quantity)
+                                Cards
+                            </span>
+
+                        </div>
+
+                        @if (showImageView)
+                        {
+                            <CardImageGrid Entries="@matchingCards"
+                                           ResolveCard="@GetCard"
+                                           ResolveUrl="@GetCardUrl" />
+                        }
+                        else
+                        {
+                            <div class="deck-cards-list">
+
+                                @foreach (DeckEntry entry in matchingCards)
+                                {
+                                    <div class="deck-card-row">
+
+                                        <span class="deck-card-quantity">
+                                            @entry.Quantity x
+                                        </span>
+
+                                        <CardHoverPreview Card="@GetCard(entry)">
+
+                                            <a href="@GetCardUrl(entry)"
+                                               class="deck-card-link">
+
+                                                @entry.Name
+
+                                                @if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                                                     !string.IsNullOrWhiteSpace(entry.CollectorNumber))
+                                                {
+                                                    <small class="deck-printing-label">
+                                                        (@entry.SetCode.ToUpperInvariant()
+                                                        #@entry.CollectorNumber)
+                                                    </small>
+                                                }
+
+                                            </a>
+
+                                        </CardHoverPreview>
+
+                                        @if (GetCard(entry) is Card cardInfo)
+                                        {
+                                            <span class="deck-card-mana-value">
+                                                MV @cardInfo.Cmc
+                                            </span>
+                                        }
+
+                                        <span class="deck-card-arrow"
+                                              aria-hidden="true">
+                                            →
+                                        </span>
+
+                                    </div>
+                                }
+
+                            </div>
+                        }
+
+                    </section>
+                }
+            }
+        }
+
         @foreach (var section in deck.Cards
-            .Where(c => c.Section != "Commander")
+            .Where(c => c.Section != "Commander" &&
+                        c.Section != "Main Deck")
             .GroupBy(c => c.Section)
             .OrderBy(s => GetSectionOrder(s.Key)))
         {
@@ -157,7 +482,7 @@
 
                 <div class="deck-section-header">
 
-                    <h2>@section.Key</h2>
+                    <h2>@(section.Key)</h2>
 
                     <span>
                         @section.Sum(c => c.Quantity) Cards
@@ -165,37 +490,111 @@
 
                 </div>
 
-                <div class="deck-cards-list">
+                @if (showImageView)
+                {
+                    <CardImageGrid Entries="@(section.OrderBy(c => c.Name))"
+                                   ResolveCard="@GetCard"
+                                   ResolveUrl="@GetCardUrl" />
+                }
+                else
+                {
+                    <div class="deck-cards-list">
 
-                    @foreach (DeckEntry card in section
-                        .OrderBy(c => c.Name))
-                    {
-                        <div class="deck-card-row">
+                        @foreach (DeckEntry entry in section.OrderBy(c => c.Name))
+                        {
+                            <div class="deck-card-row">
 
-                            <span class="deck-card-quantity">
-                                @card.Quantity x
-                            </span>
+                                <span class="deck-card-quantity">
+                                    @entry.Quantity x
+                                </span>
 
-                            <a href="@GetCardUrl(card.Name)"
-                               class="deck-card-link">
-                                @card.Name
-                            </a>
+                                <CardHoverPreview Card="@GetCard(entry)">
 
-                            <span class="deck-card-arrow"
-                                  aria-hidden="true">
-                                →
-                            </span>
+                                    <a href="@GetCardUrl(entry)"
+                                       class="deck-card-link">
 
-                        </div>
-                    }
+                                        @entry.Name
 
-                </div>
+                                        @if (!string.IsNullOrWhiteSpace(entry.SetCode) &&
+                                             !string.IsNullOrWhiteSpace(entry.CollectorNumber))
+                                        {
+                                            <small class="deck-printing-label">
+                                                (@entry.SetCode.ToUpperInvariant()
+                                                #@entry.CollectorNumber)
+                                            </small>
+                                        }
+
+                                    </a>
+
+                                </CardHoverPreview>
+
+                                <span class="deck-card-arrow"
+                                      aria-hidden="true">
+                                    →
+                                </span>
+
+                            </div>
+                        }
+
+                    </div>
+                }
 
             </section>
         }
     }
-
 </div>
+
+@if (showDeleteConfirmation && deck != null)
+{
+    <div class="delete-modal-overlay"
+         @onclick="CloseDeleteConfirmation">
+
+        <div class="delete-modal"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="delete-modal-title"
+             @onclick:stopPropagation="true">
+
+            <h2 id="delete-modal-title">
+                Delete Deck?
+            </h2>
+
+            <p>
+                Are you sure you want to delete
+                <strong>@deck.Name</strong>?
+            </p>
+
+            <p class="delete-warning">
+                This action is permanent and cannot be undone.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(deleteError))
+            {
+                <div class="delete-error">
+                    @deleteError
+                </div>
+            }
+
+            <div class="delete-modal-actions">
+
+                <button class="delete-cancel-button"
+                        @onclick="CloseDeleteConfirmation"
+                        disabled="@isDeleting">
+                    Cancel
+                </button>
+
+                <button class="delete-confirm-button"
+                        @onclick="DeleteDeck"
+                        disabled="@isDeleting">
+                    @(isDeleting ? "Deleting..." : "Delete Deck")
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}
 
 @code {
     [Parameter]
@@ -203,26 +602,347 @@
 
     private Deck? deck;
 
+    private Dictionary<DeckEntry, Card> cardDetails = new();
+
+    private bool isLoadingCards = false;
+
+    private string? cardLoadError;
+
+    private bool showDeleteConfirmation;
+
+    private bool isDeleting;
+
+    private string? deleteError;
+
+    private SpellbookResults? comboResults;
+
+    private bool isAnalyzingCombos;
+
+    private string comboErrorMessage = "";
+    private bool showImageView;
+
+    private readonly string performanceInstanceId = Guid.NewGuid().ToString("N")[..8];
+
+    private int loadCount;
+
+    private static readonly string[] CardTypeOrder =
+    {
+        "Planeswalker",
+        "Creature",
+        "Artifact",
+        "Enchantment",
+        "Land",
+        "Instant",
+        "Sorcery",
+        "Battle",
+        "Double-Faced Cards",
+        "Adventure Cards",
+        "Split Cards",
+        "Room Cards",
+        "Meld Cards",
+        "Flip Cards",
+        "Other"
+    };
+
     protected override async Task OnParametersSetAsync()
     {
-        var authState =
-            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        int currentLoad = ++loadCount;
 
-        string? userId = authState.User
-            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        Stopwatch totalTimer = Stopwatch.StartNew();
+        Stopwatch operationTimer = Stopwatch.StartNew();
 
-        if (string.IsNullOrEmpty(userId))
+        Logger.LogWarning(
+            "[PERF] Deck loading started. Instance: {Instance}, Load: {Load}",
+            performanceInstanceId,
+            currentLoad
+        );
+
+        try
         {
-            Navigation.NavigateTo("/login");
-            return;
-        }
+            var authState = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
 
-        deck = await DeckService.GetDeckAsync(Id, userId);
+            string? userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            Logger.LogWarning(
+                "[PERF] Authentication: {Elapsed} ms",
+                operationTimer.ElapsedMilliseconds
+            );
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            try
+            {
+                UserPreferences savedPreferences =
+                    await PreferencesService.GetPreferencesAsync(userId);
+
+                showImageView = string.Equals(
+                    savedPreferences.DefaultDeckView,
+                    "image",
+                    StringComparison.OrdinalIgnoreCase
+                );
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(
+                    ex,
+                    "Unable to load default deck view preference."
+                );
+
+                showImageView = false;
+            }
+
+            operationTimer.Restart();
+
+            deck = await DeckService.GetDeckAsync(Id, userId);
+
+            Logger.LogWarning(
+                "[PERF] MongoDB deck retrieval: {Elapsed} ms",
+                operationTimer.ElapsedMilliseconds
+            );
+
+            cardDetails.Clear();
+            cardLoadError = null;
+
+            if (deck == null)
+            {
+                return;
+            }
+
+            Logger.LogWarning(
+                "[PERF] Deck contains {Entries} entries and {Cards} total cards",
+                deck.Cards.Count,
+                deck.TotalCards
+            );
+
+            Logger.LogWarning(
+                "[PERF] Entries with IDs: {WithIds}, Without IDs: {WithoutIds}",
+                deck.Cards.Count(c =>
+                    c.CardId.HasValue &&
+                    c.CardId.Value != Guid.Empty),
+                deck.Cards.Count(c =>
+                    !c.CardId.HasValue ||
+                    c.CardId.Value == Guid.Empty)
+            );
+
+            isLoadingCards = true;
+
+            operationTimer.Restart();
+
+            cardDetails = await ScryfallService
+                .GetDeckCardsAsync(deck.Cards);
+
+            Logger.LogWarning(
+                "[PERF] Scryfall card retrieval: {Elapsed} ms",
+                operationTimer.ElapsedMilliseconds
+            );
+
+            int missingEntries = deck.Cards.Count(entry =>
+                !cardDetails.ContainsKey(entry));
+
+            if (missingEntries > 0)
+            {
+                cardLoadError =
+                    $"{missingEntries} card entries could not be retrieved from Scryfall.";
+            }
+        }
+        catch (Exception ex) when (
+            ex is HttpRequestException ||
+            ex is TaskCanceledException ||
+            ex is System.Text.Json.JsonException)
+        {
+            Logger.LogError(
+                ex,
+                "[PERF] Deck loading failed"
+            );
+
+            cardLoadError =
+                "Unable to retrieve card information from Scryfall.";
+        }
+        finally
+        {
+            isLoadingCards = false;
+
+            Logger.LogWarning(
+                "[PERF] Total deck loading: {Elapsed} ms. Instance: {Instance}, Load: {Load}",
+                totalTimer.ElapsedMilliseconds,
+                performanceInstanceId,
+                currentLoad
+            );
+        }
     }
 
-    private static string GetCardUrl(string cardName)
+    private Card? GetCard(DeckEntry entry)
     {
-        return "/card/" + Uri.EscapeDataString(cardName);
+        return cardDetails.TryGetValue(entry, out Card? card)
+            ? card
+            : null;
+    }
+
+    private string? GetCommanderImage(DeckEntry entry)
+    {
+        Card? card = GetCard(entry);
+
+        if (card == null)
+        {
+            return null;
+        }
+
+        string[] preferredSizes =
+        {
+        "large",
+        "normal",
+        "png",
+        "border_crop"
+    };
+
+        foreach (string size in preferredSizes)
+        {
+            if (card.ImageUris.TryGetValue(
+                size, out Uri? image))
+            {
+                return image.ToString();
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasType(string typeLine, string type)
+    {
+        return Regex.IsMatch(
+            typeLine,
+            $@"\b{Regex.Escape(type)}\b",
+            RegexOptions.IgnoreCase);
+    }
+
+    private string GetPrimaryType(DeckEntry entry)
+    {
+        Card? card = GetCard(entry);
+
+        if (card == null)
+        {
+            return "Other";
+        }
+
+        string typeLine = card.Faces.Count > 0
+            ? card.Faces[0].TypeLine
+            : card.TypeLine;
+
+        string primaryTypes = typeLine
+            .Split('—')[0]
+            .Trim();
+
+        if (HasType(primaryTypes, "Battle"))
+            return "Battle";
+
+        if (card.IsMeld)
+            return "Meld Cards";
+
+        if (card.IsRoom)
+            return "Room Cards";
+
+        if (card.IsAdventure)
+            return "Adventure Cards";
+
+        if (card.IsSplit)
+            return "Split Cards";
+
+        if (card.IsFlip)
+            return "Flip Cards";
+
+        if (card.IsDoubleFaced)
+            return "Double-Faced Cards";
+
+        if (HasType(primaryTypes, "Land"))
+            return "Land";
+
+        if (HasType(primaryTypes, "Planeswalker"))
+            return "Planeswalker";
+
+        if (HasType(primaryTypes, "Creature"))
+            return "Creature";
+
+        if (HasType(primaryTypes, "Artifact"))
+            return "Artifact";
+
+        if (HasType(primaryTypes, "Enchantment"))
+            return "Enchantment";
+
+        if (HasType(primaryTypes, "Instant"))
+            return "Instant";
+
+        if (HasType(primaryTypes, "Sorcery"))
+            return "Sorcery";
+
+        return "Other";
+    }
+
+    private int[] GetManaCurve()
+    {
+        int[] curve = new int[8];
+
+        if (deck == null)
+        {
+            return curve;
+        }
+
+        foreach (DeckEntry entry in deck.Cards
+            .Where(c => c.Section == "Main Deck"))
+        {
+            Card? card = GetCard(entry);
+
+            if (card == null)
+            {
+                continue;
+            }
+
+            string typeLine = card.TypeLine;
+
+            if (card.IsDoubleFaced &&
+                card.Faces.Count > 0)
+            {
+                typeLine = card.Faces[0].TypeLine;
+            }
+
+            if (HasType(typeLine, "Land"))
+            {
+                continue;
+            }
+
+            int manaValue = (int)Math.Min(
+                7,
+                Math.Max(0, Math.Floor(card.Cmc))
+            );
+
+            curve[manaValue] += entry.Quantity;
+        }
+
+        return curve;
+    }
+
+    private string GetCardUrl(DeckEntry entry)
+    {
+        Card? card = GetCard(entry);
+
+        if (card != null && card.Id != Guid.Empty)
+        {
+            return $"/card/id/{card.Id}";
+        }
+
+        if (entry.CardId.HasValue &&
+            entry.CardId.Value != Guid.Empty)
+        {
+            return $"/card/id/{entry.CardId.Value}";
+        }
+
+        return "/card?name=" +
+            Uri.EscapeDataString(entry.Name);
     }
 
     private static int GetSectionOrder(string section)
@@ -236,9 +956,6 @@
             _ => 4
         };
     }
-<<<<<<< Updated upstream
-}
-=======
     private void OpenDeleteConfirmation()
     {
         deleteError = null;
@@ -350,5 +1067,106 @@
 
         Navigation.NavigateTo($"/decks/{deck.Id}/goldfish");
     }
+    private void OpenDeleteConfirmation()
+    {
+        deleteError = null;
+        showDeleteConfirmation = true;
+    }
+
+    private void CloseDeleteConfirmation()
+    {
+        if (isDeleting)
+        {
+            return;
+        }
+
+        showDeleteConfirmation = false;
+        deleteError = null;
+    }
+
+    private async Task DeleteDeck()
+    {
+        if (isDeleting || deck == null)
+        {
+            return;
+        }
+
+        isDeleting = true;
+        deleteError = null;
+
+        try
+        {
+            var authState = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+            string? userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            bool deleted = await DeckService.DeleteDeckAsync(
+                deck.Id,
+                userId
+            );
+
+            if (!deleted)
+            {
+                deleteError =
+                    "Unable to delete this deck. It may no longer exist.";
+                return;
+            }
+
+            showDeleteConfirmation = false;
+
+            Navigation.NavigateTo("/decks");
+        }
+        catch (Exception)
+        {
+            deleteError =
+                "An error occurred while deleting the deck.";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+
+    private async Task AnalyzeCombos()
+    {
+        if (deck == null || isAnalyzingCombos)
+        return;
+
+        Deck analyzedDeck = deck;
+
+        isAnalyzingCombos = true;
+        comboErrorMessage = "";
+        comboResults = null;
+
+        try
+        {
+            SpellbookResults results = await SpellbookService.FindCombosAsync(analyzedDeck);
+
+            if (ReferenceEquals(deck, analyzedDeck))
+            {
+            comboResults = results;
+             }
+        }
+        catch (Exception ex)
+        {
+            if (ReferenceEquals(deck, analyzedDeck))
+            {
+                comboErrorMessage = ex.Message;
+            }
+    }
+    finally
+    {
+        if (ReferenceEquals(deck, analyzedDeck))
+        {
+            isAnalyzingCombos = false;
+        }
+    }
 }
->>>>>>> Stashed changes

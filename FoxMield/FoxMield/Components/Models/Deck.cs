@@ -32,7 +32,15 @@
 
     public class DeckEntry
     {
+        public Guid? CardId { get; set; }
+
+        public Guid? OracleId { get; set; }
+
         public string Name { get; set; } = "";
+
+        public string SetCode { get; set; } = "";
+
+        public string CollectorNumber { get; set; } = "";
 
         public int Quantity { get; set; } = 1;
 
