@@ -1,0 +1,107 @@
+.scryfall-filters {
+    margin-top: 16px;
+    background: var(--fx-panel, #242428);
+    border: 1px solid var(--fx-border, #3a3a40);
+    border-radius: 10px;
+    color: var(--fx-text, #f5f5f5);
+    overflow: hidden;
+}
+
+    .scryfall-filters summary {
+        padding: 15px 18px;
+        color: var(--fx-heading, #ffffff);
+        font-weight: 600;
+        cursor: pointer;
+        user-select: none;
+    }
+
+        .scryfall-filters summary:hover {
+            background: var(--fx-hover, #302025);
+        }
+
+    .scryfall-filters[open] summary {
+        border-bottom: 1px solid var(--fx-border, #3a3a40);
+    }
+
+.scryfall-filters-content {
+    padding: 20px;
+}
+
+.scryfall-filters-hint {
+    margin: 0 0 18px;
+    color: var(--fx-muted, #b8b8bf);
+    font-size: 14px;
+}
+
+.scryfall-filters-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.scryfall-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+    .scryfall-field label {
+        color: var(--fx-heading, #ffffff);
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .scryfall-field input,
+    .scryfall-field select {
+        width: 100%;
+        min-width: 0;
+        padding: 11px 12px;
+        background: var(--fx-input, #19191d);
+        color: var(--fx-text, #f5f5f5);
+        border: 1px solid var(--fx-border, #3a3a40);
+        border-radius: 7px;
+        font: inherit;
+    }
+
+        .scryfall-field input:focus,
+        .scryfall-field select:focus {
+            outline: 2px solid var(--fx-accent, #e03547);
+            outline-offset: 1px;
+        }
+
+        .scryfall-field input::placeholder {
+            color: var(--fx-muted, #9999a3);
+            opacity: 0.8;
+        }
+
+.scryfall-filters-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 22px;
+}
+
+    .scryfall-filters-actions button {
+        padding: 10px 18px;
+        background: var(--fx-surface, #19191d);
+        color: var(--fx-text, #f5f5f5);
+        border: 1px solid var(--fx-border, #3a3a40);
+        border-radius: 7px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+        .scryfall-filters-actions button:hover {
+            background: var(--fx-accent-soft);
+            border-color: var(--fx-accent, #e03547);
+        }
+
+@media (max-width: 650px) {
+    .scryfall-filters-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .scryfall-filters-content {
+        padding: 15px;
+    }
+}

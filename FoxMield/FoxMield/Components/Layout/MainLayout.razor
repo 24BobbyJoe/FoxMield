@@ -52,9 +52,27 @@
         <article class="content">
             @Body
         </article>
-
+        
         <footer class="site-footer">
-            © FoxMield 2026
+            <div class="site-footer-brand">
+                © FoxMield @DateTime.Now.Year
+            </div>
+
+            <div class="site-footer-credits">
+                <span>
+                    Card data and images provided by
+                    <a href="https://scryfall.com/docs/api"
+                       target="_blank"
+                       rel="noopener noreferrer">Scryfall API</a>
+                </span>
+
+                <span>
+                    Combo data provided by
+                    <a href="https://commanderspellbook.com/"
+                       target="_blank"
+                       rel="noopener noreferrer">Commander Spellbook</a>
+                </span>
+            </div>
         </footer>
     </main>
 </div>

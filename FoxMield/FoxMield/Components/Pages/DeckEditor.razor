@@ -115,6 +115,8 @@
                        @bind="showAllPrintings" />
                 Show all printings
             </label>
+            
+            <ScryfallAdvancedFilters Filters="@searchFilters" />
 
             @if (selectedCard != null)
             {
@@ -363,6 +365,8 @@
     private bool showAllPrintings;
     private string? searchMessage;
     private bool isSearching = false;
+    
+    private readonly ScryfallSearchFilters searchFilters = new();
 
     private async Task SearchCards()
     {
@@ -375,9 +379,20 @@
         selectedCard = null;
         searchMessage = null;
 
-        if (newCardName.Trim().Length < 3)
+        string cardName = newCardName.Trim();
+        bool hasAdvancedFilters = searchFilters.HasFilters;
+
+        if (!hasAdvancedFilters && cardName.Length < 3)
         {
-            searchMessage = "Enter at least 3 characters.";
+            searchMessage = "Enter at least 3 characters or use an advanced filter.";
+            return;
+        }
+
+        if (searchFilters.MinimumManaValue is int minimum &&
+            searchFilters.MaximumManaValue is int maximum &&
+            minimum > maximum)
+        {
+            searchMessage = "Minimum mana value cannot exceed maximum mana value.";
             return;
         }
 
@@ -385,11 +400,24 @@
 
         try
         {
-            searchResults =
-                await ScryfallService.SearchSelectableCardsAsync(
-                    newCardName,
-                    showAllPrintings
-                );
+            if (hasAdvancedFilters)
+            {
+                string query = searchFilters.BuildQuery(cardName);
+
+                searchResults =
+                    await ScryfallService.SearchAdvancedCardsAsync(
+                        query,
+                        showAllPrintings
+                    );
+            }
+            else
+            {
+                searchResults =
+                    await ScryfallService.SearchSelectableCardsAsync(
+                        cardName,
+                        showAllPrintings
+                    );
+            }
 
             if (searchResults.Count == 0)
             {
@@ -398,11 +426,22 @@
         }
         catch (HttpRequestException ex)
         {
-            searchMessage =
-                ex.StatusCode ==
-                System.Net.HttpStatusCode.TooManyRequests
-                    ? "Scryfall is rate limiting requests. Try again later."
-                    : "Unable to search Scryfall right now.";
+            if (ex.StatusCode ==
+                System.Net.HttpStatusCode.TooManyRequests)
+            {
+                searchMessage =
+                    "Scryfall is rate limiting requests. Try again later.";
+            }
+            else if (ex.StatusCode ==
+                     System.Net.HttpStatusCode.BadRequest)
+            {
+                searchMessage =
+                    "Scryfall could not understand these filters. Check your search values.";
+            }
+            else
+            {
+                searchMessage = "Unable to search Scryfall right now.";
+            }
         }
         catch (TaskCanceledException)
         {
