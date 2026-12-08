@@ -46,6 +46,10 @@
                     Imported @deck.ImportedAt.ToLocalTime().ToString("MMMM d, yyyy")
                 </p>
 
+                <button class="analyze-combo-button" @onclick="OpenGoldfish">
+                    Goldfish Deck
+                </button>
+
                 <a href="@($"/decks/{deck.Id}/edit")"
                    class="deck-edit-action">
                     Open in Editor
@@ -61,7 +65,6 @@
                         disabled="@isDeleting">
                     Delete Deck
                 </button>
-
             </div>
 
             <div class="deck-details-stats">
@@ -1047,13 +1050,21 @@
             {
                 comboErrorMessage = ex.Message;
             }
-    }
-    finally
-    {
-        if (ReferenceEquals(deck, analyzedDeck))
+        }
+        finally
         {
-            isAnalyzingCombos = false;
+            if (ReferenceEquals(deck, analyzedDeck))
+            {
+                isAnalyzingCombos = false;
+            }
         }
     }
-}
-}
+
+    private void OpenGoldfish()
+    {
+        if (deck == null)
+            return;
+
+        Navigation.NavigateTo($"/decks/{deck.Id}/goldfish");
+    }
+    }

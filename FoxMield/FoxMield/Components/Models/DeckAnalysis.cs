@@ -13,5 +13,7 @@
         public Dictionary<string, int> MechanicCounts { get; set; } = new();
 
         public int TotalCardsAnalyzed => Cards.Count;
+
+        public int TotalCardCopiesAnalyzed { get; set; }
     }
 }

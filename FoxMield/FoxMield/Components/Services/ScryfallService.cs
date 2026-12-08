@@ -266,11 +266,50 @@ namespace FoxMield.Components.Services
                 {
                     foreach (var item in data.EnumerateArray())
                     {
-                        cards.Add(ParseCard(item));
+                        Card card = new()
+                        {
+                            Id = item.GetProperty("id").GetGuid(),
+
+                            Name = GetString(item, "name"),
+
+                            ManaCost = GetString(item, "mana_cost"),
+
+                            ProducedMana = GetStringArray(item, "produced_mana"),
+
+                            Cmc = item.TryGetProperty("cmc", out var cmc) ? cmc.GetDouble() : 0,
+
+                            TypeLine = GetString(item, "type_line"),
+
+                            Color = string.Join("", GetStringArray(item, "colors")),
+
+                            ColorIdentity = string.Join("", GetStringArray(item, "color_identity")),
+
+                            Keywords = GetStringArray(item, "keywords"),
+
+                            Power = GetNullableString(item, "power"),
+
+                            Toughness = GetNullableString(item, "toughness"),
+
+                            Loyalty = GetNullableString(item, "loyalty"),
+
+                            Rarity = GetString(item, "rarity"),
+
+                            OracleText = GetNullableString(item, "oracle_text"),
+
+                            ImageUris = GetImageUris(item),
+
+                            Legality = item.TryGetProperty("legalities", out var legalities) && legalities.TryGetProperty("commander", out var commander) && commander.GetString() == "legal"
+                        };
+
+                        cards.Add(card);
+                    }
+
+                    if (i + 75 < identifiers.Count)
+                    {
+                        await Task.Delay(100);
                     }
                 }
             }
-
             return cards;
         }
 

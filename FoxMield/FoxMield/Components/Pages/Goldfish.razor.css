@@ -1,0 +1,481 @@
+.goldfish-page {
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    overflow: hidden;
+}
+
+.goldfish-header,
+.game-toolbar,
+.mana-pool {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.goldfish-header {
+    justify-content: space-between;
+}
+
+.game-toolbar,
+.mana-pool,
+.battlefield,
+.hand-panel,
+.zone-panel,
+.card-actions,
+.unresolved-effects {
+    background: #20242c;
+    border: 1px solid #383e49;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.goldfish-page button {
+    background: #922534;
+    border: 1px solid #c92838;
+    border-radius: 6px;
+    color: white;
+    padding: 8px 14px;
+    cursor: pointer;
+}
+
+    .goldfish-page button:hover {
+        background: #c92838;
+    }
+
+    .goldfish-page button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+.opponents {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.opponent-card {
+    background: #20242c;
+    border: 1px solid #383e49;
+    border-radius: 8px;
+    padding: 16px;
+}
+
+    .opponent-card.defeated {
+        opacity: 0.4;
+        border-color: #e03547;
+    }
+
+.mana-counter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mana-symbol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-weight: bold;
+    color: #111;
+}
+
+.mana-W {
+    background: #fff5c9;
+}
+
+.mana-U {
+    background: #76b8e8;
+}
+
+.mana-B {
+    background: #a09a9d;
+}
+
+.mana-R {
+    background: #ef7770;
+}
+
+.mana-G {
+    background: #80bf91;
+}
+
+.mana-C {
+    background: #c8c8c8;
+}
+
+.game-card-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-start;
+    min-height: 45px;
+}
+
+.goldfish-page .game-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 120px;
+    padding: 5px;
+    background: transparent;
+    border: 2px solid transparent;
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.game-card img {
+    width: 100%;
+    border-radius: 6px;
+}
+
+.game-card span {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.game-card small {
+    color: #e5a93d;
+}
+
+.goldfish-page .game-card:hover {
+    background: #303641;
+    border-color: #a6a6a6;
+}
+
+.goldfish-page .game-card.selected {
+    border-color: #e03547;
+    background: #303641;
+}
+
+.game-card.tapped img {
+    transform: rotate(90deg) scale(0.72);
+    opacity: 0.75;
+}
+
+.card-placeholder {
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    background: #303641;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow-wrap: anywhere;
+}
+
+.game-zones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+    .card-actions h2 {
+        width: 100%;
+    }
+
+.manual-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.goldfish-page select,
+.goldfish-page input {
+    background: #181c23;
+    color: white;
+    border: 1px solid #383e49;
+    border-radius: 5px;
+    padding: 8px;
+}
+
+    .goldfish-page input[type="number"] {
+        width: 70px;
+    }
+
+.unresolved-effects {
+    border-left: 4px solid #e5a93d;
+}
+
+.game-victory,
+.game-defeat,
+.action-message,
+.goldfish-error {
+    padding: 12px;
+    border-radius: 6px;
+}
+
+.game-victory {
+    background: #203b29;
+    color: #81c784;
+}
+
+.game-defeat,
+.goldfish-error {
+    background: #42252a;
+    color: #ff9999;
+}
+
+.action-message {
+    background: #303641;
+}
+
+@media (max-width: 600px) {
+    .goldfish-page {
+        padding: 10px;
+    }
+
+        .goldfish-page .game-card {
+            width: 90px;
+        }
+
+    .game-zones {
+        grid-template-columns: 1fr;
+    }
+}
+
+.goldfish-button {
+    display: inline-block;
+    background: #922534;
+    color: white;
+    border: 1px solid #e03547;
+    border-radius: 8px;
+    padding: 10px 20px;
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+    .goldfish-button:hover {
+        background: #c92838;
+        color: white;
+    }
+
+.goldfish-page {
+    height: calc(100dvh - 100px);
+    min-height: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    overflow: hidden;
+}
+
+.goldfish-header {
+    flex-shrink: 0;
+}
+
+    .goldfish-header h1 {
+        font-size: 1.4rem;
+        margin: 0;
+    }
+
+.game-toolbar {
+    flex-shrink: 0;
+    padding: 8px;
+    gap: 10px;
+}
+
+.opponents {
+    flex-shrink: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.opponent-card {
+    padding: 8px;
+    font-size: 12px;
+}
+
+    .opponent-card h3 {
+        font-size: 14px;
+        margin: 0 0 4px;
+    }
+
+.play-area {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr) 240px;
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
+}
+
+.game-zones,
+.game-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    gap: 8px;
+}
+
+.zone-panel {
+    padding: 8px;
+}
+
+.battlefield {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 8px;
+}
+
+    .battlefield h2,
+    .hand-panel h2 {
+        font-size: 16px;
+        margin: 0 0 4px;
+    }
+
+    .battlefield h3,
+    .zone-panel h3,
+    .game-sidebar h3 {
+        font-size: 13px;
+        margin: 0 0 4px;
+    }
+
+    .battlefield .game-card-grid {
+        overflow: auto;
+        min-height: 0;
+        align-content: flex-start;
+    }
+
+.goldfish-page .game-card {
+    flex-shrink: 0;
+    width: clamp(60px, 10vh, 100px);
+    padding: 2px;
+    gap: 2px;
+}
+
+.game-card span {
+    font-size: 10px;
+}
+
+.game-card small {
+    font-size: 10px;
+}
+
+.game-card-grid {
+    gap: 5px;
+}
+
+.hand-panel {
+    flex-shrink: 0;
+    height: clamp(110px, 21vh, 210px);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+    .hand-panel .game-card-grid {
+        flex: 1;
+        min-height: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    .hand-panel .game-card {
+        width: clamp(65px, 11vh, 110px);
+    }
+
+        .hand-panel .game-card img {
+            max-height: 15vh;
+            object-fit: contain;
+        }
+
+.mana-pool {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 8px;
+    gap: 5px;
+}
+
+    .mana-pool h3 {
+        grid-column: 1 / -1;
+    }
+
+.mana-counter {
+    gap: 4px;
+}
+
+.mana-symbol {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+}
+
+.card-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    gap: 5px;
+}
+
+    .card-actions h2 {
+        font-size: 15px;
+        margin: 0;
+    }
+
+.goldfish-page button {
+    font-size: 12px;
+    padding: 5px 8px;
+}
+
+.manual-actions {
+    flex-direction: column;
+}
+
+.unresolved-effects,
+.action-message {
+    font-size: 12px;
+    padding: 8px;
+}
+
+@media (max-width: 1100px) {
+    .play-area {
+        grid-template-columns: 110px minmax(0, 1fr) 190px;
+    }
+}
+
+.game-card-grid ::deep .card-hover-target {
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+.game-card-grid ::deep .card-hover-preview {
+    width: 320px;
+    max-width: 28vw;
+    z-index: 2000;
+}
+
+.goldfish-page .game-card {
+    margin: 0;
+    padding: 2px;
+}
+
+.game-card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
