@@ -11,6 +11,8 @@
 
             <a href="@ResolveUrl?.Invoke(entry)"
                class="card-image-link"
+               @onclick="() => OnCardClick.InvokeAsync(entry)"
+               @onclick:preventDefault="@OnCardClick.HasDelegate"
                aria-label="@entry.Name">
 
                 @if (!string.IsNullOrWhiteSpace(imageUrl))
@@ -56,4 +58,7 @@
 
     [Parameter]
     public Func<DeckEntry, string>? ResolveUrl { get; set; }
+
+    [Parameter]
+    public EventCallback<DeckEntry> OnCardClick { get; set; }
 }

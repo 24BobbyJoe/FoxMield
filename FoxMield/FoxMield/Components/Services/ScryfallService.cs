@@ -306,7 +306,7 @@ namespace FoxMield.Components.Services
 
                     if (i + 75 < identifiers.Count)
                     {
-                        await Task.Delay(100);
+                        await Task.Delay(500);
                     }
                 }
             }

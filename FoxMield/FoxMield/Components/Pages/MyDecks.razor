@@ -1,4 +1,5 @@
 ﻿@page "/decks"
+@rendermode InteractiveServer
 @using FoxMield.Components.Models
 @using FoxMield.Components.Services
 @using Microsoft.AspNetCore.Components.Authorization
@@ -32,6 +33,12 @@
             </a>
 
         </div>
+        
+        @if (!string.IsNullOrEmpty(pinError))
+        {
+            <p class="deck-pin-error" role="alert">@pinError</p>
+        }
+
     </div>
 
     @if (decks.Count == 0)
@@ -68,11 +75,25 @@
                        class="deck-card-view-link"
                        aria-label="@("View " + deck.Name)">
                     </a>
-
+                    
                     <div class="deck-list-main">
-                        <h3>@deck.Name</h3>
+                        <div class="deck-name-row">
+                            <h3>@deck.Name</h3>
+
+                            <button type="button"
+                                    class="deck-pin-button @(deck.PinnedAt.HasValue ? "is-pinned" : "")"
+                                    @onclick="() => TogglePinAsync(deck)"
+                                    @onclick:stopPropagation="true"
+                                    disabled="@isUpdatingPinned"
+                                    title="@(deck.PinnedAt.HasValue ? "Unpin deck" : "Pin deck")"
+                                    aria-label="@(deck.PinnedAt.HasValue ? $"Unpin {deck.Name}" : $"Pin {deck.Name}")"
+                                    aria-pressed="@(deck.PinnedAt.HasValue ? "true" : "false")">
+                                @(deck.PinnedAt.HasValue ? "★" : "☆")
+                            </button>
+                        </div>
 
                         <div class="deck-commander">
+
                             <span class="deck-label">
                                 COMMANDER
                             </span>
@@ -157,6 +178,10 @@
 
 @code {
     private List<Deck> decks = new();
+    
+    private string? userId;
+    private bool isUpdatingPinned;
+    private string? pinError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -165,8 +190,7 @@
 
         var user = authState.User;
 
-        string? userId =
-            user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
         if (string.IsNullOrEmpty(userId))
         {
@@ -175,5 +199,41 @@
         }
 
         decks = await DeckService.GetAllDecksAsync(userId);
+    }
+    
+    private async Task TogglePinAsync(Deck deck)
+    {
+        if (isUpdatingPinned || string.IsNullOrWhiteSpace(userId))
+        {
+            return;
+        }
+
+        isUpdatingPinned = true;
+        pinError = null;
+
+        try
+        {
+            bool success = await DeckService.SetDeckPinnedAsync(
+                deck.Id,
+                userId,
+                !deck.PinnedAt.HasValue
+            );
+
+            if (!success)
+            {
+                pinError = "Unable to update this deck's favorite status.";
+                return;
+            }
+
+            decks = await DeckService.GetAllDecksAsync(userId);
+        }
+        catch (Exception)
+        {
+            pinError = "Something went wrong while updating favorites.";
+        }
+        finally
+        {
+            isUpdatingPinned = false;
+        }
     }
 }

@@ -169,3 +169,194 @@
         grid-template-columns: 1fr;
     }
 }
+
+.deck-builder {
+    color: var(--fx-text);
+    --builder-action: color-mix(in srgb, var(--fx-accent) 70%, #15151a);
+}
+
+    .deck-builder h1,
+    .deck-builder h2,
+    .deck-builder h3 {
+        color: var(--fx-heading);
+    }
+
+    .deck-builder input:not([type="checkbox"]) {
+        background: var(--fx-input);
+        color: var(--fx-text);
+        border: 1px solid var(--fx-border);
+    }
+
+    .deck-builder input::placeholder {
+        color: var(--fx-muted);
+        opacity: 1;
+    }
+
+    .deck-builder input:focus-visible {
+        outline: 2px solid var(--fx-accent);
+        outline-offset: 2px;
+        border-color: var(--fx-accent);
+    }
+
+    .deck-builder input[type="checkbox"] {
+        accent-color: var(--fx-accent);
+    }
+
+    .deck-builder button {
+        background: var(--fx-surface);
+        color: var(--fx-text);
+        border: 1px solid var(--fx-border);
+        font-weight: 600;
+        transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
+    }
+
+        .deck-builder button:hover:not(:disabled) {
+            background: var(--fx-hover);
+            border-color: var(--fx-accent);
+        }
+
+        .deck-builder button:focus-visible {
+            outline: 2px solid var(--fx-accent);
+            outline-offset: 2px;
+        }
+
+        .deck-builder button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+.builder-header button,
+.search-controls > button,
+.search-card button {
+    background: var(--builder-action);
+    border-color: var(--fx-accent);
+    color: #ffffff;
+}
+
+    .builder-header button:hover:not(:disabled),
+    .search-controls > button:hover:not(:disabled),
+    .search-card button:hover:not(:disabled) {
+        background: var(--fx-accent-hover);
+        border-color: var(--fx-accent);
+        color: #ffffff;
+    }
+
+.deck-progress,
+.card-search-panel,
+.deck-contents-panel {
+    background: var(--fx-panel);
+    color: var(--fx-text);
+    border: 1px solid var(--fx-border);
+}
+
+    .deck-progress progress {
+        accent-color: var(--fx-accent);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+        .deck-progress progress::-webkit-progress-bar {
+            background: var(--fx-surface);
+        }
+
+        .deck-progress progress::-webkit-progress-value {
+            background: var(--fx-accent);
+            border-radius: 8px;
+        }
+
+        .deck-progress progress::-moz-progress-bar {
+            background: var(--fx-accent);
+        }
+
+.search-suggestions {
+    background: var(--fx-panel);
+    border-color: var(--fx-border);
+}
+
+.deck-builder .search-suggestion {
+    background: var(--fx-surface);
+    color: var(--fx-text);
+    border: none;
+    border-bottom: 1px solid var(--fx-border);
+    border-radius: 0;
+}
+
+    .deck-builder .search-suggestion:hover:not(:disabled) {
+        background: var(--fx-accent-soft);
+        color: var(--fx-heading);
+    }
+
+.search-card {
+    background: var(--fx-surface);
+    border: 1px solid var(--fx-border);
+    color: var(--fx-text);
+}
+
+    .search-card h3 {
+        color: var(--fx-heading);
+    }
+
+    .search-card a {
+        color: color-mix(in srgb, var(--fx-accent) 65%, var(--fx-text));
+        text-decoration: underline;
+    }
+
+        .search-card a:hover {
+            color: var(--fx-accent-hover);
+        }
+
+.deck-section h3,
+.builder-card-row {
+    border-bottom-color: var(--fx-border);
+}
+
+    .builder-card-row:hover {
+        background: var(--fx-accent-soft);
+    }
+
+    .builder-card-row .card-name {
+        color: var(--fx-text);
+    }
+
+    .builder-card-row small {
+        color: var(--fx-muted);
+    }
+
+.search-error,
+.builder-error {
+    background: color-mix(in srgb, #dc2626 10%, var(--fx-panel));
+    color: var(--fx-text);
+    border: 1px solid #dc2626;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.builder-header,
+.search-controls {
+    flex-wrap: wrap;
+}
+
+    .search-controls label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--fx-text);
+    }
+
+@media (max-width: 600px) {
+    .builder-header input {
+        min-width: 100%;
+    }
+
+    .builder-card-row {
+        flex-wrap: wrap;
+    }
+
+    .search-card {
+        flex-direction: column;
+    }
+
+        .search-card img {
+            max-width: 150px;
+        }
+}

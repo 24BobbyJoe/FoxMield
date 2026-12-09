@@ -205,3 +205,91 @@
         width: 90px;
     }
 }
+
+.combo-analysis {
+    --combo-owned: color-mix(in srgb, #4caf50 60%, var(--fx-text));
+    --combo-missing: color-mix(in srgb, #e5a93d 65%, var(--fx-text));
+    color: var(--fx-text);
+}
+
+    .combo-analysis h2,
+    .combo-section-title {
+        color: var(--fx-heading);
+    }
+
+.combo-stat,
+.combo-card {
+    background: var(--fx-panel);
+    border-color: var(--fx-border);
+    color: var(--fx-text);
+}
+
+    .combo-stat p,
+    .combo-empty,
+    .combo-mana,
+    .combo-description {
+        color: var(--fx-muted);
+    }
+
+    .combo-stat.complete h2,
+    .owned-label {
+        color: var(--combo-owned);
+    }
+
+    .combo-stat.incomplete h2,
+    .missing-label,
+    .combo-missing-cards {
+        color: var(--combo-missing);
+    }
+
+    .combo-card.included {
+        border-left-color: var(--combo-owned);
+    }
+
+    .combo-card.almost-included {
+        border-left-color: var(--combo-missing);
+    }
+
+.combo-card-count {
+    background: var(--fx-surface);
+    border: 1px solid var(--fx-border);
+    color: var(--fx-text);
+}
+
+.combo-outcomes,
+.combo-prerequisites {
+    background: var(--fx-surface);
+}
+
+.combo-outcomes {
+    color: var(--combo-owned);
+}
+
+.combo-prerequisites {
+    color: var(--fx-text);
+}
+
+.combo-card-image.missing {
+    outline-color: var(--combo-missing);
+}
+
+.combo-steps {
+    border-top-color: var(--fx-border);
+}
+
+    .combo-steps summary {
+        color: var(--fx-heading);
+    }
+
+        .combo-steps summary:hover {
+            color: var(--fx-accent);
+        }
+
+        .combo-steps summary:focus-visible {
+            outline: 2px solid var(--fx-accent);
+            outline-offset: 4px;
+        }
+
+.combo-card:hover {
+    box-shadow: 0 0 0 2px var(--fx-accent-soft);
+}

@@ -12,205 +12,233 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 @inject IHttpClientFactory HttpClientFactory
+@inject CardNavigationService CardNavigation
 
 <PageTitle>Create Deck | FoxMield</PageTitle>
 
-<div class="deck-builder">
+@if (isRestoring)
+{
+    <p>Loading deck builder...</p>
+}
+else
+{
+    <div class="deck-builder">
 
-    <h1>Create Commander Deck</h1>
+        <h1>Create Commander Deck</h1>
 
-    @if (!string.IsNullOrWhiteSpace(errorMessage))
-    {
-        <div class="builder-error">
-            @errorMessage
-        </div>
-    }
-
-    <div class="builder-header">
-
-        <input @bind="deck.Name"
-               placeholder="Deck Name" />
-
-        <button @onclick="SaveDeck"
-                disabled="@isSaving">
-            @(isSaving ? "Saving..." : "Save Deck")
-        </button>
-
-    </div>
-
-    <div class="deck-progress">
-
-        <h3>@deck.TotalCards / 100 Cards</h3>
-
-        <progress value="@deck.TotalCards" max="100">
-        </progress>
-
-        <p>Commanders: @deck.CommanderCount</p>
-        <p>Main Deck: @deck.MainDeckCount</p>
-
-    </div>
-
-    <div class="builder-columns">
-
-        <section class="card-search-panel">
-
-            <h2>Card Search</h2>
-
-            <div class="search-controls">
-
-                <input @bind="searchName"
-                       @bind:event="oninput"
-                       placeholder="Enter card name..." />
-
-                <button @onclick="SearchCard"
-                        disabled="@isSearching">
-                    Search
-                </button>
-
-                <label>
-                    <input type="checkbox"
-                           @bind="showAllPrintings" />
-                    Show all printings
-                </label>
-
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="builder-error">
+                @errorMessage
             </div>
+        }
 
-            @if (!string.IsNullOrWhiteSpace(searchErrorMessage))
-            {
-                <p class="search-error">@searchErrorMessage</p>
-            }
+        <div class="builder-header">
 
-            @if(searchSuggestions.Count > 0)
-            {
-                <div class="search-suggestions">
-                    @foreach(string suggestion in searchSuggestions)
-                    {
-                        <button class="search-suggestion" @onclick="() => SelectCard(suggestion)" disabled@isSearching>
-                            @suggestion
-                        </button>
-                    }
+            <input @bind="deck.Name"
+                   @bind:event="oninput"
+                   placeholder="Deck Name" />
+
+            <button @onclick="SaveDeck"
+            disabled="@isSaving">
+                @(isSaving ? "Saving..." : "Save Deck")
+            </button>
+
+        </div>
+
+        <div class="deck-progress">
+
+            <h3>@deck.TotalCards / 100 Cards</h3>
+
+            <progress value="@deck.TotalCards" max="100">
+            </progress>
+
+            <p>Commanders: @deck.CommanderCount</p>
+            <p>Main Deck: @deck.MainDeckCount</p>
+
+        </div>
+
+        <div class="builder-columns">
+
+            <section class="card-search-panel">
+
+                <h2>Card Search</h2>
+
+                <div class="search-controls">
+
+                    <input @bind="searchName"
+                    @bind:event="oninput"
+                    placeholder="Enter card name..." />
+
+                    <button @onclick="SearchCard"
+                    disabled="@isSearching">
+                        Search
+                    </button>
+
+                    <label>
+                        <input type="checkbox"
+                        @bind="showAllPrintings" />
+                        Show all printings
+                    </label>
+
                 </div>
-            }
 
-            @if (isSearching)
-            {
-                <p>Searching...</p>
-            }
+                @if (!string.IsNullOrWhiteSpace(searchErrorMessage))
+                {
+                    <p class="search-error">@searchErrorMessage</p>
+                }
 
-            @foreach (Card card in searchResults)
-            {
-                <div class="search-card">
+                @if (searchSuggestions.Count > 0)
+                {
+                    <div class="search-suggestions">
+                        @foreach (string suggestion in searchSuggestions)
+                        {
+                            <button class="search-suggestion" @onclick="() => SelectCard(suggestion)" disabled@isSearching>
+                                @suggestion
+                            </button>
+                        }
+                    </div>
+                }
 
-                    @if (card.ImageUris.TryGetValue(
-                        "normal", out var image))
-                    {
-                        <img src="@image.ToString()"
-                             alt="@card.Name" />
-                    }
+                @if (isSearching)
+                {
+                    <p>Searching...</p>
+                }
 
-                    <div>
+                @foreach (Card card in searchResults)
+                {
+                    <div class="search-card">
 
-                        <h3>@card.Name</h3>
+                        @if (card.ImageUris.TryGetValue(
+                                                                    "normal", out var image))
+                        {
+                            <img src="@image.ToString()"
+                            alt="@card.Name" />
+                        }
 
-                        <p>
-                            @card.SetName
-                            (@card.SetCode.ToUpperInvariant()
-                            #@card.CollectorNumber)
-                        </p>
+                        <div>
 
-                        <a href="@($"/card/id/{card.Id}")"
-                           target="_blank"
-                           rel="noopener noreferrer">
-                            View Card Information
-                        </a>
+                            <h3>@card.Name</h3>
 
-                        <p>@card.TypeLine</p>
+                            <p>
+                                @card.SetName
+                                (@card.SetCode.ToUpperInvariant()
+                                #@card.CollectorNumber)
+                            </p>
 
-                        <p>@card.ManaCost</p>
+                            <a href="@GetCardUrl(card.Id)"
+                               @onclick="() => OpenCard(GetCardUrl(card.Id))"
+                               @onclick:preventDefault="true">
+                                View Card Information
+                            </a>
 
-                        <p>
-                            Color Identity:
-                            @(string.IsNullOrEmpty(card.ColorIdentity)
-                                ? "Colorless"
-                                : card.ColorIdentity)
-                        </p>
+                            <p>@card.TypeLine</p>
 
-                        <button @onclick='() => AddCard(card, "Commander")' disabled="@(!CanBeCommander(card))">
-                            Add as Commander
-                        </button>
+                            <p>@card.ManaCost</p>
 
-                        <button @onclick='() => AddCard(card, "Main Deck")' disabled="@(!card.Legality || !HasValidColorIdentity(card))">
-                            Add to Main Deck
-                        </button>
+                            <p>
+                                Color Identity:
+                                @(
+                                                        string.IsNullOrEmpty(card.ColorIdentity)
+                                                                                    ? "Colorless"
+                                                                                    : card.ColorIdentity
+                                            )
+                                        </p>
+
+                                        <button @onclick='() => AddCard(card, "Commander")' disabled="@(!CanBeCommander(card))">
+                                            Add as Commander
+                                        </button>
+
+                                        <button @onclick='() => AddCard(card, "Main Deck")' disabled="@(!card.Legality || !HasValidColorIdentity(card))">
+                                            Add to Main Deck
+                                        </button>
+
+                                    </div>
+
+                                </div>
+                }
+
+            </section>
+
+            <section class="deck-contents-panel">
+
+                <h2>Deck Contents</h2>
+
+                @foreach (string sectionName in sections)
+                {
+                    var entries = deck.Cards
+                        .Where(c => c.Section == sectionName)
+                        .OrderBy(c => c.Name)
+                        .ToList();
+
+                    <div class="deck-section">
+
+                        <h3>
+                            @sectionName
+                            (@entries.Sum(c => c.Quantity))
+                        </h3>
+
+                        @foreach (DeckEntry entry in entries)
+                        {
+                            <div class="builder-card-row">
+
+                                <span>@entry.Quantity x</span>
+
+                                <span class="card-name">
+                                    @entry.Name
+                                    @if (!string.IsNullOrWhiteSpace(entry.SetCode))
+                                    {
+                                        <small>
+                                            (@entry.SetCode.ToUpperInvariant()
+                                            #@entry.CollectorNumber)
+                                        </small>
+                                    }
+                                </span>
+
+                                <button @onclick="() => DecreaseQuantity(entry)">
+                                    -
+                                </button>
+
+                                <button @onclick="() => IncreaseQuantity(entry)"
+                                disabled="@(entry.Section == "Commander")">
+                                    +
+                                </button>
+
+                                <button @onclick="() => RemoveCard(entry)">
+                                    Remove
+                                </button>
+
+                            </div>
+                        }
 
                     </div>
+                }
 
-                </div>
-            }
+            </section>
 
-        </section>
-
-        <section class="deck-contents-panel">
-
-            <h2>Deck Contents</h2>
-
-            @foreach (string sectionName in sections)
-            {
-                var entries = deck.Cards
-                    .Where(c => c.Section == sectionName)
-                    .OrderBy(c => c.Name)
-                    .ToList();
-
-                <div class="deck-section">
-
-                    <h3>
-                        @sectionName
-                        (@entries.Sum(c => c.Quantity))
-                    </h3>
-
-                    @foreach (DeckEntry entry in entries)
-                    {
-                        <div class="builder-card-row">
-
-                            <span>@entry.Quantity x</span>
-
-                            <span class="card-name">
-                                @entry.Name
-                                @if (!string.IsNullOrWhiteSpace(entry.SetCode))
-                                {
-                                    <small>
-                                        (@entry.SetCode.ToUpperInvariant()
-                                        #@entry.CollectorNumber)
-                                    </small>
-                                }
-                            </span>
-
-                            <button @onclick="() => DecreaseQuantity(entry)">
-                                -
-                            </button>
-
-                            <button @onclick="() => IncreaseQuantity(entry)"
-                                    disabled="@(entry.Section == "Commander")">
-                                +
-                            </button>
-
-                            <button @onclick="() => RemoveCard(entry)">
-                                Remove
-                            </button>
-
-                        </div>
-                    }
-
-                </div>
-            }
-
-        </section>
+        </div>
 
     </div>
-
-</div>
+}
 
 @code {
+    private const string ReturnPath = "/deck-create";
+
+    private bool isRestoring = true;
+
+    private bool isOpeningCard;
+
+    private sealed record CreationState(
+        Deck Deck,
+        string SearchName,
+        string ErrorMessage,
+        List<Card> SearchResults,
+        bool ShowAllPrintings,
+        List<string> SearchSuggestions,
+        string SearchErrorMessage,
+        Dictionary<string, Card> AddedCards,
+        Guid? SavedDeckId);
+
     private Deck deck = new();
 
     private string userId = "";
@@ -239,8 +267,11 @@
         "Main Deck"
     };
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender)
+            return;
+
         var authState = await AuthenticationStateProvider
             .GetAuthenticationStateAsync();
 
@@ -250,7 +281,33 @@
         if (string.IsNullOrWhiteSpace(userId))
         {
             Navigation.NavigateTo("/login");
+            return;
         }
+
+        var state = await CardNavigation
+            .RestoreAsync<CreationState>(userId, ReturnPath);
+
+        if (state != null)
+        {
+            deck = state.Deck;
+            searchName = state.SearchName;
+            errorMessage = state.ErrorMessage;
+            searchResults = state.SearchResults;
+            showAllPrintings = state.ShowAllPrintings;
+            searchSuggestions = state.SearchSuggestions;
+            searchErrorMessage = state.SearchErrorMessage;
+            savedDeckId = state.SavedDeckId;
+
+            addedCards.Clear();
+
+            foreach (var pair in state.AddedCards)
+            {
+                addedCards[pair.Key] = pair.Value;
+            }
+        }
+
+        isRestoring = false;
+        StateHasChanged();
     }
 
     private async Task SearchCard()
@@ -489,5 +546,62 @@
             var allowedColors = commanders.SelectMany(c => addedCards[c.Name].ColorIdentity).ToHashSet();
 
             return card.ColorIdentity.All(color => allowedColors.Contains(color));
+    }
+    private string GetCardUrl(Guid cardId)
+    {
+        return CardNavigationService.WithReturn(
+            $"/card/id/{cardId}",
+            ReturnPath);
+    }
+
+    private string GetEntryCardUrl(DeckEntry entry)
+    {
+        return entry.CardId is Guid cardId && cardId != Guid.Empty
+            ? GetCardUrl(cardId)
+            : CardNavigationService.WithReturn(
+                "/card-preview?name=" + Uri.EscapeDataString(entry.Name),
+                ReturnPath);
+    }
+
+    private async Task OpenCard(string cardUrl)
+    {
+        if (isOpeningCard || isSearching || isSaving ||
+            string.IsNullOrWhiteSpace(userId))
+        {
+            return;
+        }
+
+        isOpeningCard = true;
+
+        try
+        {
+            var state = new CreationState(
+                deck,
+                searchName,
+                errorMessage,
+                searchResults,
+                showAllPrintings,
+                searchSuggestions,
+                searchErrorMessage,
+                new Dictionary<string, Card>(
+                    addedCards,
+                    StringComparer.OrdinalIgnoreCase),
+                savedDeckId);
+
+            await CardNavigation.SaveAsync(
+                userId,
+                ReturnPath,
+                state);
+
+            Navigation.NavigateTo(cardUrl);
+        }
+        catch (JSException)
+        {
+            errorMessage = "Unable to temporarily save your deck.";
+        }
+        finally
+        {
+            isOpeningCard = false;
+        }
     }
 }
