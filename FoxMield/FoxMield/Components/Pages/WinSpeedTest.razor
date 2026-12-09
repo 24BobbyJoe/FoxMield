@@ -100,12 +100,18 @@ else
 
     <p>
         <strong>Earliest win turn:</strong>
-        @(result.EarliestWinTurn == 0 ? "No wins recorded" : result.EarliestWinTurn)
+        @(result.GamesWon == 0 ? "N/A" : result.EarliestWinTurn.ToString())
     </p>
 
-    <p><strong>Average win turn:</strong> @result.AverageWinTurn.ToString()</p>
+    <p>
+        <strong>Average win turn:</strong>
+        @(result.GamesWon == 0 ? "N/A" : result.AverageWinTurn?.ToString("F2") ?? "N/A")
+    </p>
 
-    <p><strong>Median win turn:</strong> @result.MedianWinTurn.ToString()</p>
+    <p>
+        <strong>Median win turn:</strong>
+        @(result.GamesWon == 0 ? "N/A" : result.MedianWinTurn?.ToString("F2") ?? "N/A")
+    </p>
 
 
     <h3>Mana Statistics</h3>
@@ -115,7 +121,7 @@ else
             <tr>
                 <th>Turn</th>
                 <th>Average Lands</th>
-                <th>Average Mana</th>
+                <th>Estimated Available Mana</th>
             </tr>
         </thead>
         <tbody>
@@ -133,10 +139,37 @@ else
 
     <h3>Wins by Turn</h3>
 
-    @foreach (var turn in result.WinsByTurn.OrderBy(t => t.Key))
-    {
-        <p>Turn @turn.Key: @turn.Value wins</p>
-    }
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Turn</th>
+                <th>Wins</th>
+                <th>Cumulative Wins</th>
+                <th>Win Probability</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{
+                int cumulativeWins = 0;
+            }
+
+            @foreach (var turn in result.WinsByTurn.OrderBy(t => t.Key))
+            {
+                cumulativeWins += turn.Value;
+
+                double probability = result.GamesSimulated > 0
+                    ? (double)cumulativeWins / result.GamesSimulated * 100
+                    : 0;
+
+                <tr>
+                    <td>@turn.Key</td>
+                    <td>@turn.Value</td>
+                    <td>@cumulativeWins</td>
+                    <td>@(probability.ToString("F2"))%</td>
+                </tr>
+            }
+        </tbody>
+    </table>
 }
 
 @code {

@@ -1,241 +1,143 @@
-﻿using FoxMield.Components.Models;
+﻿
+using FoxMield.Components.Models;
+using FoxMield.Components.Models.Simulation;
+using FoxMield.Components.Services.Simulation;
 
 namespace FoxMield.Components.Services
 {
     public class WinSpeedSimulator
     {
-        private readonly CardAnalysisService _cardAnalysisService;
+        private readonly SimulationEngine simulationEngine;
+        private readonly SpellCastingService spellCastingService;
+        private readonly CombatService combatService;
+        private readonly PermanentService permanentService;
 
-        public WinSpeedSimulator(CardAnalysisService cardAnalysisService)
+        public WinSpeedSimulator(SimulationEngine simulationEngine, SpellCastingService spellCastingService, CombatService combatService, PermanentService permanentService)
         {
-            _cardAnalysisService = cardAnalysisService;
+            this.simulationEngine = simulationEngine;
+            this.spellCastingService = spellCastingService;
+            this.combatService = combatService;
+            this.permanentService = permanentService;
         }
 
-        public WinSpeedResult Simulate(
-            Deck deck,
-            List<Card> cards,
-            int gamesToSimulate = 10000,
-            int maximumTurns = 15)
+        public WinSpeedResult Simulate(Deck deck, List<Card> cards, int gamesToSimulate = 10000, int maximumTurns = 15)
         {
-            WinSpeedResult result = new WinSpeedResult
+            if (gamesToSimulate <= 0)
+                throw new ArgumentOutOfRangeException(nameof(gamesToSimulate));
+
+            if (maximumTurns <= 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumTurns));
+
+            Dictionary<DeckEntry, Card> cardDetails = BuildCardDetails(deck, cards);
+
+            SimulationSettings settings = new()
+            {
+                Simulations = gamesToSimulate,
+                MaxTurns = maximumTurns,
+                OpponentCount = 3,
+                StartingLife = 40,
+                OpeningHandSize = 7,
+                DrawOnFirstTurn = true,
+                AllowMulligans = true,
+                FreeFirstMulligan = true,
+                EnableCombatWins = true,
+                EnableCommanderDamage = true
+            };
+
+            WinSpeedResult result = new()
             {
                 GamesSimulated = gamesToSimulate,
                 EarliestWinTurn = 0
             };
 
-            foreach (Card card in cards)
-            {
-                CardAnalysis analysis = _cardAnalysisService.AnalyzeCard(card);
-
-                Console.WriteLine(
-                    $"{card.Name} | " +
-                    $"Win: {analysis.IsWinCondition} | " +
-                    $"Direct: {analysis.IsDirectWinCondition} | " +
-                    $"Conditional: {analysis.IsConditionalWinCondition} | " +
-                    $"Types: {string.Join(", ", analysis.WinConditionTypes)}"
-                );
-            }
+            Dictionary<int, int> gamesReachingTurn = new();
 
             List<int> winTurns = new();
 
-            // Initialize turn statistics
+            Random random = new();
+
             for (int turn = 1; turn <= maximumTurns; turn++)
             {
                 result.WinsByTurn[turn] = 0;
-                result.AverageManaByTurn[turn] = 0;
-                result.AverageLandsByTurn[turn] = 0;
                 result.ManaPerTurn[turn] = 0;
                 result.LandsPerTurn[turn] = 0;
+                result.AverageManaByTurn[turn] = 0;
+                result.AverageLandsByTurn[turn] = 0;
+
+                gamesReachingTurn[turn] = 0;
             }
 
-            // Analyze cards once instead of repeatedly during every game
-            Dictionary<string, CardAnalysis> cardAnalyses = cards
-                .ToDictionary(
-                    card => card.Name,
-                    card => _cardAnalysisService.AnalyzeCard(card));
-
-            for (int i = 0; i < gamesToSimulate; i++)
+            for (int game = 0; game < gamesToSimulate; game++)
             {
-                List<Card> library = new();
-                List<Card> hand = new();
-                List<Card> battlefield = new();
-                List<Card> graveyard = new();
+                SimulationState state = simulationEngine.CreateSimulation(cardDetails, settings, random);
 
-                // Build the library using deck quantities
-                foreach (var card in cards)
+                HandleOpeningHand(state, settings, random);
+
+                while (state.Turn < maximumTurns && !state.HasWon && !state.HasLost)
                 {
-                    DeckEntry cardData = deck.Cards
-                        .FirstOrDefault(c => c.Name == card.Name);
+                    simulationEngine.BeginTurn(state, settings);
 
-                    if (cardData == null || cardData.Section == "Commander")
-                        continue;
-
-                    for (int j = 0; j < cardData.Quantity; j++)
-                    {
-                        library.Add(card);
-                    }
-                }
-
-                // Shuffle library
-                for (int j = library.Count - 1; j > 0; j--)
-                {
-                    int randomIndex = Random.Shared.Next(j + 1);
-
-                    (library[j], library[randomIndex]) =
-                        (library[randomIndex], library[j]);
-                }
-
-                // Draw opening hand
-                int openingHandSize = Math.Min(7, library.Count);
-
-                hand.AddRange(library.Take(openingHandSize));
-                library.RemoveRange(0, openingHandSize);
-
-                int landCount = 0;
-                int manaAvailable = 0;
-                int spellsCast = 0;
-
-                bool gameWon = false;
-
-                WinConditionState state = new();
-
-                // Simulate turns
-                for (int turn = 1; turn <= maximumTurns; turn++)
-                {
-                    // Refresh mana
-                    manaAvailable = landCount;
-
-                    // Draw a card
-                    if (library.Count > 0)
-                    {
-                        hand.Add(library[0]);
-                        library.RemoveAt(0);
-                    }
-
-                    // Play a land
-                    Card land = hand.FirstOrDefault(card =>
-                        card.TypeLine?.Contains("Land") == true);
-
-                    if (land != null)
-                    {
-                        hand.Remove(land);
-                        battlefield.Add(land);
-                        landCount++;
-                    }
-
-                    manaAvailable = landCount;
-
-                    // Update game state
-                    state.ManaAvailable = manaAvailable;
-                    state.HandSize = hand.Count;
-                    state.LibrarySize = library.Count;
-                    state.GraveyardSize = graveyard.Count;
-                    state.SpellsCast = spellsCast;
-                    state.LandCount = landCount;
-
-                    state.CreatureCount = battlefield.Count(card =>
-                        card.TypeLine?.Contains("Creature") == true);
-
-                    state.ArtifactCount = battlefield.Count(card =>
-                        card.TypeLine?.Contains("Artifact") == true);
-
-                    state.TokenCount = 0;
-
-                    // Record turn statistics
-                    result.ManaPerTurn[turn] += manaAvailable;
-                    result.LandsPerTurn[turn] += landCount;
-
-                    // Attempt to cast affordable spells
-                    foreach (Card card in hand.ToList())
-                    {
-                        CardAnalysis analysis = cardAnalyses[card.Name];
-
-                        if (card.Cmc > manaAvailable)
-                            continue;
-
-                        // Check direct win conditions
-                        if (analysis.IsDirectWinCondition)
-                        {
-                            gameWon = true;
-                            break;
-                        }
-
-                        // Check conditional win conditions
-                        if (analysis.IsConditionalWinCondition)
-                        {
-                            state.ManaAvailable = manaAvailable;
-
-                            if (CheckWinCondition(card, analysis, state))
-                            {
-                                gameWon = true;
-                                break;
-                            }
-                        }
-
-                        // Cast the spell
-                        manaAvailable -= (int)card.Cmc;
-                        spellsCast++;
-
-                        hand.Remove(card);
-
-                        if (card.TypeLine?.Contains("Instant") == true ||
-                            card.TypeLine?.Contains("Sorcery") == true)
-                        {
-                            graveyard.Add(card);
-                        }
-                        else
-                        {
-                            battlefield.Add(card);
-                        }
-
-                        // Refresh battlefield information
-                        state.CreatureCount = battlefield.Count(c =>
-                            c.TypeLine?.Contains("Creature") == true);
-
-                        state.ArtifactCount = battlefield.Count(c =>
-                            c.TypeLine?.Contains("Artifact") == true);
-
-                        state.ManaAvailable = manaAvailable;
-                        state.HandSize = hand.Count;
-                        state.GraveyardSize = graveyard.Count;
-                        state.SpellsCast = spellsCast;
-                    }
-
-                    // Record a win
-                    if (gameWon)
-                    {
-                        result.GamesWon++;
-                        result.WinsByTurn[turn]++;
-
-                        winTurns.Add(turn);
-
-                        if (result.EarliestWinTurn == 0 ||
-                            turn < result.EarliestWinTurn)
-                        {
-                            result.EarliestWinTurn = turn;
-                        }
-
+                    if (state.HasWon || state.HasLost)
                         break;
+
+                    PlayAvailableLands(state);
+
+                    int turn = state.Turn;
+
+                    gamesReachingTurn[turn]++;
+
+                    result.ManaPerTurn[turn] += EstimateAvailableMana(state);
+
+                    result.LandsPerTurn[turn] += state.Battlefield.Count(simulationEngine.IsLand);
+
+                    ExecuteMainPhase(state);
+
+                    if (!state.HasWon && !state.HasLost)
+                    {
+                        state.Mana.Clear();
+
+                        ExecuteCombatPhase(state, settings);
                     }
+
+                    if (!state.HasWon && !state.HasLost)
+                    {
+                        state.Mana.Clear();
+
+                        ExecuteMainPhase(state);
+                    }
+
+                    state.Mana.Clear();
+                }
+
+                if (state.HasWon && !state.HasLost)
+                {
+                    result.GamesWon++;
+
+                    result.WinsByTurn[state.Turn]++;
+
+                    winTurns.Add(state.Turn);
                 }
             }
 
-            // Calculate average mana and lands per turn
             for (int turn = 1; turn <= maximumTurns; turn++)
             {
-                result.AverageManaByTurn[turn] =
-                    result.ManaPerTurn[turn] / gamesToSimulate;
+                int games = gamesReachingTurn[turn];
 
-                result.AverageLandsByTurn[turn] =
-                    result.LandsPerTurn[turn] / gamesToSimulate;
+                if (games == 0)
+                    continue;
+
+                result.AverageManaByTurn[turn] = (double)result.ManaPerTurn[turn] / games;
+
+                result.AverageLandsByTurn[turn] = (double)result.LandsPerTurn[turn] / games;
             }
 
-            // Calculate average and median win turns
             if (winTurns.Count > 0)
             {
-                result.AverageWinTurn = winTurns.Average();
-
                 winTurns.Sort();
+
+                result.EarliestWinTurn = winTurns[0];
+
+                result.AverageWinTurn = winTurns.Average();
 
                 int middle = winTurns.Count / 2;
 
@@ -247,99 +149,295 @@ namespace FoxMield.Components.Services
             return result;
         }
 
-        private bool CheckWinCondition(
-            Card card,
-            CardAnalysis analysis,
-            WinConditionState state)
+        private Dictionary<DeckEntry, Card> BuildCardDetails(Deck deck, List<Card> cards)
         {
-            if (state.CannotWin)
-                return false;
+            Dictionary<DeckEntry, Card> cardDetails = new();
 
-            foreach (string winConditionType in analysis.WinConditionTypes)
+            Dictionary<string, Card> cardsByName = new(StringComparer.OrdinalIgnoreCase);
+
+            foreach (Card card in cards)
             {
-                bool canWin = winConditionType switch
+                cardsByName.TryAdd(card.Name.Trim(), card);
+
+                string[] faceNames = card.Name.Split("//", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+                if (faceNames.Length > 1)
                 {
-                    "Direct" => true,
-
-                    "ManaThreshold" => state.TowerCounters >= 100,
-                    "ManaRequirement" => state.ManaAvailable >= card.Cmc,
-
-                    "SpellCount" => state.SpellsCast >= 10,
-                    "SpellRecurrence" => state.SpellRecurrenceRequirementsMet,
-
-                    "HandSize" => state.HandSize >= 13,
-
-                    "LifeTotalHigh" => state.LifeTotal >= 50,
-                    "LifeTotalExact" => state.LifeTotal == 1,
-                    "LifeTotalComparison" =>
-                        state.LifeTotal > state.OpponentLifeTotal,
-
-                    "EmptyLibraryDraw" => state.EmptyLibrary,
-                    "DevotionVsLibrary" =>
-                        state.BlueDevotion >= state.LibrarySize,
-                    "LibrarySize" => state.LibrarySize >= 200,
-                    "GraveyardCount" => state.GraveyardSize >= 20,
-                    "ZoneDistribution" => state.ZoneRequirementsMet,
-
-                    "CreatureCount" => state.CreatureCount >= 20,
-                    "CreatureTypeCount" =>
-                        state.CreatureTypeRequirementsMet,
-                    "PermanentCopies" =>
-                        state.PermanentCopiesRequirementsMet,
-                    "ArtifactCount" => state.ArtifactCount >= 20,
-                    "TokenCount" => state.TokenCount >= 10,
-                    "LandTypeCount" => state.LandTypeRequirementsMet,
-
-                    "ColorRequirement" => state.ColorRequirementsMet,
-                    "CardTypeRequirement" =>
-                        state.CardTypeRequirementsMet,
-                    "BoardStateRequirements" =>
-                        state.CompositeRequirementsMet,
-                    "CompositeBoardState" =>
-                        state.CompositeRequirementsMet,
-
-                    "CreaturePower" => state.CreaturePower >= 20,
-
-                    "CounterThreshold" => state.CounterCount >= 20,
-                    "PlusOneCounterThreshold" =>
-                        state.PlusOneCounters >= 20,
-                    "CombatCounterThreshold" =>
-                        state.CombatCounters >= 10,
-
-                    "CombatDamageLoss" => state.CombatDamage >= 21,
-                    "CombatDamageConditional" =>
-                        state.CombatRequirementsMet,
-                    "CombatLifeThreshold" =>
-                        state.CombatRequirementsMet &&
-                        state.LifeTotal > state.OpponentLifeTotal,
-                    "RepeatedCombatThreshold" =>
-                        state.RepeatedCombatHits >= 3,
-
-                    "RandomEventThreshold" =>
-                        state.RandomEventRequirementsMet,
-                    "RandomOutcome" =>
-                        state.RandomEventRequirementsMet,
-
-                    "AbilityActivation" =>
-                        state.AbilityActivationRequirementsMet,
-                    "CardSpecificCombination" =>
-                        state.CardCombinationRequirementsMet,
-
-                    "OpponentElimination" => state.OpponentEliminated,
-                    "LifeLoss" => state.OpponentLifeTotal <= 0,
-                    "PoisonThreshold" =>
-                        state.OpponentPoisonCounters >= 10,
-
-                    "ForcedDraw" => state.ForcedDraw,
-
-                    _ => false
-                };
-
-                if (canWin)
-                    return true;
+                    foreach (string faceName in faceNames)
+                    {
+                        cardsByName.TryAdd(faceName, card);
+                    }
+                }
             }
 
-            return false;
+            List<string> missingCards = new();
+
+            foreach (DeckEntry entry in deck.Cards)
+            {
+                if (entry.Section != "Commander" && entry.Section != "Main Deck")
+                    continue;
+
+                if (!cardsByName.TryGetValue(entry.Name.Trim(), out Card? card))
+                {
+                    missingCards.Add(entry.Name);
+                    continue;
+                }
+
+                cardDetails.Add(entry, card);
+            }
+
+            if (missingCards.Count > 0)
+            {
+                throw new InvalidOperationException($"Missing card data: {string.Join(", ", missingCards)}");
+            }
+
+            return cardDetails;
+        }
+
+        private void HandleOpeningHand(SimulationState state, SimulationSettings settings, Random random)
+        {
+            const int maximumMulligans = 3;
+
+            while (settings.AllowMulligans && state.MulligansTaken < maximumMulligans)
+            {
+                int lands = state.Hand.Count(simulationEngine.IsLand);
+
+                int ramp = state.Hand.Count(c => IsRampCard(c) && c.Data.Cmc <= 3);
+
+                bool acceptableHand = lands >= 2 && lands <= 5;
+
+                if (lands == 2 && ramp > 0)
+                    acceptableHand = true;
+
+                if (acceptableHand)
+                    break;
+
+                if (!simulationEngine.Mulligan(state, settings, random))
+                    break;
+            }
+
+            while (state.CardsToBottom > 0 && state.Hand.Count > 0)
+            {
+                SimulationCard card = state.Hand
+                    .OrderBy(c => GetOpeningCardPriority(state, c))
+                    .First();
+
+                if (!simulationEngine.BottomOpeningCard(state, card))
+                    throw new InvalidOperationException("Unable to bottom opening hand card.");
+            }
+
+            if (!simulationEngine.KeepOpeningHand(state))
+                throw new InvalidOperationException("Unable to keep opening hand.");
+        }
+
+        private double GetOpeningCardPriority(SimulationState state, SimulationCard card)
+        {
+            if (simulationEngine.IsLand(card))
+            {
+                int lands = state.Hand.Count(simulationEngine.IsLand);
+
+                return lands > 4 ? 5 : 100;
+            }
+
+            double priority = 20 - card.Data.Cmc;
+
+            if (IsRampCard(card))
+                priority += 30;
+
+            if (IsCardDraw(card))
+                priority += 15;
+
+            return priority;
+        }
+
+        private bool IsRampCard(SimulationCard card)
+        {
+            if (simulationEngine.IsLand(card))
+                return false;
+
+            string text = card.OracleText;
+
+            return text.Contains("Add {", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("mana of any", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("additional land", StringComparison.OrdinalIgnoreCase)
+                || (text.Contains("search your library", StringComparison.OrdinalIgnoreCase)
+                    && text.Contains("land card", StringComparison.OrdinalIgnoreCase)
+                    && text.Contains("battlefield", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private bool IsCardDraw(SimulationCard card)
+        {
+            string text = card.OracleText;
+
+            return text.Contains("draw a card", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("draw two cards", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("draw three cards", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("draw X cards", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void PlayAvailableLands(SimulationState state)
+        {
+            while (!state.HasWon && !state.HasLost && state.LandsPlayedThisTurn < state.AllowedLandDrops)
+            {
+                SimulationCard? land = state.Hand
+                    .Where(simulationEngine.IsLand)
+                    .Where(c => simulationEngine.CanPlayLand(state, c))
+                    .OrderByDescending(GetLandPriority)
+                    .FirstOrDefault();
+
+                if (land == null)
+                    break;
+
+                if (!simulationEngine.PlayLand(state, land))
+                    break;
+            }
+        }
+
+        private double GetLandPriority(SimulationCard card)
+        {
+            double priority = 10;
+
+            string text = card.OracleText;
+
+            if (text.Contains("enters tapped", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("enters the battlefield tapped", StringComparison.OrdinalIgnoreCase))
+            {
+                priority -= 10;
+            }
+
+            if (text.Contains("Add {C}{C}{C}", StringComparison.OrdinalIgnoreCase))
+                priority += 20;
+            else if (text.Contains("Add {C}{C}", StringComparison.OrdinalIgnoreCase))
+                priority += 10;
+
+            if (text.Contains("deals 2 damage to you", StringComparison.OrdinalIgnoreCase))
+                priority -= 2;
+
+            return priority;
+        }
+
+        private int EstimateAvailableMana(SimulationState state)
+        {
+            int total = state.Mana.Total;
+
+            foreach (SimulationCard card in state.Battlefield)
+            {
+                int availableMana = simulationEngine.GetAvailableManaAbilities(state, card)
+                    .Where(a => a.RequiresTap && !a.RequiresSacrifice && a.ActivationCost == null)
+                    .Select(a => a.TotalMana)
+                    .DefaultIfEmpty(0)
+                    .Max();
+
+                total += availableMana;
+            }
+
+            return total;
+        }
+
+        private double GetSpellPriority(SimulationState state, SimulationCard card)
+        {
+            double priority = 10;
+
+            if (IsRampCard(card))
+                priority += state.Turn <= 5 ? 40 : 15;
+
+            if (IsCardDraw(card))
+                priority += 25;
+
+            if (card.IsCommander)
+                priority += 30;
+
+            if (simulationEngine.IsCreature(card))
+            {
+                priority += 15;
+
+                priority += Math.Max(0, permanentService.GetPower(card)) * 2;
+            }
+
+            if (card.Data.TypeLine.Contains("Equipment", StringComparison.OrdinalIgnoreCase))
+                priority += 10;
+
+            priority -= card.Data.Cmc;
+
+            return priority;
+        }
+
+        private void ExecuteMainPhase(SimulationState state)
+        {
+            const int maximumActions = 100;
+
+            int actions = 0;
+
+            PlayAvailableLands(state);
+
+            while (!state.HasWon && !state.HasLost && actions < maximumActions)
+            {
+                SimulationCard? card = spellCastingService.GetCastableCards(state)
+                    .OrderByDescending(c => GetSpellPriority(state, c))
+                    .FirstOrDefault();
+
+                if (card == null)
+                    break;
+
+                if (!spellCastingService.AutoCast(state, card))
+                    break;
+
+                actions++;
+
+                PlayAvailableLands(state);
+            }
+        }
+
+        private void ExecuteCombatPhase(SimulationState state, SimulationSettings settings)
+        {
+            List<SimulationCard> attackers = combatService.GetAvailableAttackers(state)
+                .OrderByDescending(c => c.IsCommander)
+                .ThenByDescending(c => permanentService.GetPower(c))
+                .ToList();
+
+            foreach (SimulationCard attacker in attackers)
+            {
+                if (state.HasWon || state.HasLost)
+                    break;
+
+                if (permanentService.GetPower(attacker) <= 0)
+                    continue;
+
+                SimulationOpponent? opponent = SelectAttackTarget(state, attacker, settings);
+
+                if (opponent == null)
+                    break;
+
+                combatService.Attack(state, attacker, opponent, settings);
+            }
+
+            combatService.EndCombat(state);
+        }
+
+        private SimulationOpponent? SelectAttackTarget(SimulationState state, SimulationCard attacker, SimulationSettings settings)
+        {
+            IEnumerable<SimulationOpponent> opponents = state.Opponents
+                .Where(o => !o.IsDefeated);
+
+            if (attacker.Data.Keywords.Contains("Infect", StringComparer.OrdinalIgnoreCase))
+            {
+                return opponents
+                    .OrderByDescending(o => o.PoisonCounters)
+                    .ThenBy(o => o.Life)
+                    .FirstOrDefault();
+            }
+
+            if (attacker.IsCommander && settings.EnableCommanderDamage)
+            {
+                return opponents
+                    .OrderByDescending(o => o.CommanderDamage.GetValueOrDefault(attacker.InstanceId))
+                    .ThenBy(o => o.Life)
+                    .FirstOrDefault();
+            }
+
+            return opponents
+                .OrderBy(o => o.Life)
+                .FirstOrDefault();
         }
     }
 }
