@@ -12,13 +12,41 @@ namespace FoxMield.Components.Services
         {
             _database = database;
         }
-
         public async Task<List<Deck>> GetAllDecksAsync(string userId)
         {
-            return await _database.Decks
+            var decks = await _database.Decks
                 .Find(d => d.UserId == userId)
                 .SortByDescending(d => d.ImportedAt)
                 .ToListAsync();
+
+            return decks
+                .OrderBy(d => d.PinnedAt == null)
+                .ThenBy(d => d.PinnedAt)
+                .ThenByDescending(d => d.ImportedAt)
+                .ToList();
+        }
+
+        public async Task<bool> SetDeckPinnedAsync(
+            Guid deckId,
+            string userId,
+            bool pinned)
+        {
+            ValidateUser(userId);
+
+            var filter = Builders<Deck>.Filter.And(
+                Builders<Deck>.Filter.Eq(d => d.Id, deckId),
+                Builders<Deck>.Filter.Eq(d => d.UserId, userId)
+            );
+
+            var update = Builders<Deck>.Update.Set(
+                d => d.PinnedAt,
+                pinned ? DateTimeOffset.UtcNow : (DateTimeOffset?)null
+            );
+
+            var result = await _database.Decks
+                .UpdateOneAsync(filter, update);
+
+            return result.MatchedCount == 1;
         }
 
         public async Task<Deck?> GetDeckAsync(

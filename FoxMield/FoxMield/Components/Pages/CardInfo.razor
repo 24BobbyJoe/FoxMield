@@ -11,6 +11,10 @@
 
 <PageTitle>@(card?.Name ?? "Card Info")</PageTitle>
 
+<a class="card-return-button" href="@ReturnPath">
+    ← @ReturnLabel
+</a>
+
 @if (isLoading)
 {
     <div class="not-found">
@@ -22,7 +26,6 @@ else if (card == null)
     <div class="not-found">
         <h1>Card Not Found</h1>
         <p>We couldn't find that card.</p>
-        <a href="/">Back to Home</a>
     </div>
 }
 else
@@ -244,7 +247,7 @@ else
                             related.Id != Guid.Empty))
                     {
                         <a class="related-card"
-                           href="@($"/card/id/{related.Id}")">
+                           href="@CardNavigationService.WithReturn($"/card/id/{related.Id}", ReturnTo, ReturnDeckName)">
 
                             <div class="related-card-details">
                                 <strong>@related.Name</strong>
@@ -267,6 +270,18 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "returnTo")]
+    public string? ReturnTo { get; set; }
+
+    [SupplyParameterFromQuery(Name = "deckName")]
+    public string? ReturnDeckName { get; set; }
+
+    private string ReturnPath =>
+        CardNavigationService.GetReturnPath(ReturnTo);
+
+    private string ReturnLabel =>
+        CardNavigationService.GetReturnLabel(ReturnTo, ReturnDeckName);
+
     [Parameter]
     public string? Name { get; set; }
     [SupplyParameterFromQuery(Name = "name")]

@@ -16,6 +16,7 @@
 @inject NavigationManager Navigation
 @inject CommanderSpellbookService SpellbookService
 @inject ILogger<DeckDetails> Logger
+@inject CardNavigationService CardNavigation
 
 <PageTitle>@(deck?.Name ?? "Deck Not Found") | FoxMield</PageTitle>
 
@@ -25,7 +26,11 @@
         ← Back to My Decks
     </a>
 
-    @if (deck is null)
+    @if (isLoadingDeck)
+    {
+        <p>Loading deck...</p>
+    }
+    else if (deck is null)
     {
         <div class="deck-not-found">
             <h1>Deck Not Found</h1>
@@ -34,7 +39,14 @@
         </div>
     }
 
-    @if (deck is not null)
+    @if (!string.IsNullOrWhiteSpace(navigationError))
+    {
+        <p class="deck-load-error" role="alert">
+            @navigationError
+        </p>
+    }
+
+    @if (!isLoadingDeck && deck is not null)
     {
         <div class="deck-details-header">
 
@@ -46,7 +58,7 @@
                     Imported @deck.ImportedAt.ToLocalTime().ToString("MMMM d, yyyy")
                 </p>
 
-                <button class="analyze-combo-button" @onclick="OpenGoldfish">
+                <button class="deck-edit-action" @onclick="OpenGoldfish">
                     Goldfish Deck
                 </button>
 
@@ -120,6 +132,8 @@
                         @if (imageUrl != null)
                         {
                             <a href="@GetCardUrl(commander)"
+                               @onclick="() => OpenCard(commander)"
+                               @onclick:preventDefault="true"
                                class="commander-image-link">
 
                                 <img src="@imageUrl"
@@ -145,6 +159,8 @@
                                 <CardHoverPreview Card="@GetCard(commander)">
 
                                     <a href="@GetCardUrl(commander)"
+                                       @onclick="() => OpenCard(commander)"
+                                       @onclick:preventDefault="true"
                                        class="deck-card-link">
                                         @commander.Name
                                     </a>
@@ -330,8 +346,8 @@
 
         <section class="deck-combo-section">
             <h2>Commander Combos</h2>
-
-            <button class="analyze-combo-button" @onclick="AnalyzeCombos" disabled="@isAnalyzingCombos">
+ 
+            <button class="deck-edit-action" @onclick="AnalyzeCombos" disabled="@isAnalyzingCombos">
                 @(isAnalyzingCombos ? "Analyzing..." : "Analyze Combos")
             </button>
 
@@ -415,7 +431,8 @@
                         {
                             <CardImageGrid Entries="@matchingCards"
                                            ResolveCard="@GetCard"
-                                           ResolveUrl="@GetCardUrl" />
+                                           ResolveUrl="@GetCardUrl"
+                                           OnCardClick="@OpenCard" />
                         }
                         else
                         {
@@ -432,6 +449,8 @@
                                         <CardHoverPreview Card="@GetCard(entry)">
 
                                             <a href="@GetCardUrl(entry)"
+                                               @onclick="() => OpenCard(entry)"
+                                               @onclick:preventDefault="true"
                                                class="deck-card-link">
 
                                                 @entry.Name
@@ -494,7 +513,8 @@
                 {
                     <CardImageGrid Entries="@(section.OrderBy(c => c.Name))"
                                    ResolveCard="@GetCard"
-                                   ResolveUrl="@GetCardUrl" />
+                                   ResolveUrl="@GetCardUrl"
+                                   OnCardClick="@OpenCard" />
                 }
                 else
                 {
@@ -511,6 +531,8 @@
                                 <CardHoverPreview Card="@GetCard(entry)">
 
                                     <a href="@GetCardUrl(entry)"
+                                       @onclick="() => OpenCard(entry)"
+                                       @onclick:preventDefault="true"
                                        class="deck-card-link">
 
                                         @entry.Name
@@ -600,6 +622,18 @@
     [Parameter]
     public Guid Id { get; set; }
 
+    private string ReturnPath => $"/decks/{Id}";
+    private string? navigationUserId;
+    private Guid? loadedId;
+    private bool isLoadingDeck = true;
+    private bool isOpeningCard;
+    private string? navigationError;
+
+    private sealed record DetailsState(
+        bool ShowImageView,
+        SpellbookResults? ComboResults,
+        string ComboErrorMessage);
+
     private Deck? deck;
 
     private Dictionary<DeckEntry, Card> cardDetails = new();
@@ -631,7 +665,6 @@
         "Creature",
         "Artifact",
         "Enchantment",
-        "Land",
         "Instant",
         "Sorcery",
         "Battle",
@@ -641,11 +674,27 @@
         "Room Cards",
         "Meld Cards",
         "Flip Cards",
+        "Land",
         "Other"
     };
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
+        if (loadedId != Id)
+            isLoadingDeck = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (loadedId == Id)
+            return;
+
+        loadedId = Id;
+        isLoadingDeck = true;
+        navigationError = null;
+        comboResults = null;
+        comboErrorMessage = "";
+
         int currentLoad = ++loadCount;
 
         Stopwatch totalTimer = Stopwatch.StartNew();
@@ -664,6 +713,8 @@
 
             string? userId = authState.User
                 .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            navigationUserId = userId;
 
             Logger.LogWarning(
                 "[PERF] Authentication: {Elapsed} ms",
@@ -714,6 +765,16 @@
                 return;
             }
 
+            var state = await CardNavigation
+                .RestoreAsync<DetailsState>(userId, ReturnPath);
+
+            if (state != null)
+            {
+                showImageView = state.ShowImageView;
+                comboResults = state.ComboResults;
+                comboErrorMessage = state.ComboErrorMessage;
+            }
+
             Logger.LogWarning(
                 "[PERF] Deck contains {Entries} entries and {Cards} total cards",
                 deck.Cards.Count,
@@ -731,6 +792,9 @@
             );
 
             isLoadingCards = true;
+
+            isLoadingDeck = false;
+            StateHasChanged();
 
             operationTimer.Restart();
 
@@ -767,6 +831,8 @@
         finally
         {
             isLoadingCards = false;
+            isLoadingDeck = false;
+            StateHasChanged();
 
             Logger.LogWarning(
                 "[PERF] Total deck loading: {Elapsed} ms. Instance: {Instance}, Load: {Load}",
@@ -859,9 +925,6 @@
         if (card.IsDoubleFaced)
             return "Double-Faced Cards";
 
-        if (HasType(primaryTypes, "Land"))
-            return "Land";
-
         if (HasType(primaryTypes, "Planeswalker"))
             return "Planeswalker";
 
@@ -879,6 +942,9 @@
 
         if (HasType(primaryTypes, "Sorcery"))
             return "Sorcery";
+
+        if (HasType(primaryTypes, "Land"))
+            return "Land";
 
         return "Other";
     }
@@ -930,19 +996,55 @@
     {
         Card? card = GetCard(entry);
 
-        if (card != null && card.Id != Guid.Empty)
+        Guid? cardId = card != null && card.Id != Guid.Empty
+            ? card.Id
+            : entry.CardId;
+
+        string url = cardId.HasValue && cardId.Value != Guid.Empty
+            ? $"/card/id/{cardId.Value}"
+            : "/card-preview?name=" + Uri.EscapeDataString(entry.Name);
+
+        return CardNavigationService.WithReturn(
+            url,
+            ReturnPath,
+            deck?.Name);
+    }
+
+    private async Task OpenCard(DeckEntry entry)
+    {
+        if (isOpeningCard || isDeleting ||
+            isAnalyzingCombos ||
+            string.IsNullOrWhiteSpace(navigationUserId))
         {
-            return $"/card/id/{card.Id}";
+            return;
         }
 
-        if (entry.CardId.HasValue &&
-            entry.CardId.Value != Guid.Empty)
-        {
-            return $"/card/id/{entry.CardId.Value}";
-        }
+        isOpeningCard = true;
+        navigationError = null;
 
-        return "/card?name=" +
-            Uri.EscapeDataString(entry.Name);
+        try
+        {
+            var state = new DetailsState(
+                showImageView,
+                comboResults,
+                comboErrorMessage);
+
+            await CardNavigation.SaveAsync(
+                navigationUserId,
+                ReturnPath,
+                state);
+
+            Navigation.NavigateTo(GetCardUrl(entry));
+        }
+        catch (JSException)
+        {
+            navigationError =
+                "Unable to keep your current deck view temporarily. Please try again.";
+        }
+        finally
+        {
+            isOpeningCard = false;
+        }
     }
 
     private static int GetSectionOrder(string section)

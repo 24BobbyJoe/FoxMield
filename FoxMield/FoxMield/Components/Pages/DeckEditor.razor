@@ -11,6 +11,7 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 @inject ScryfallService ScryfallService
+@inject CardNavigationService CardNavigation
 
 <PageTitle>Deck Editor | FoxMield</PageTitle>
 
@@ -171,10 +172,10 @@
 
                                 <div class="editor-search-actions">
 
-                                    <a href="@($"/card/id/{result.Id}")"
+                                    <a href="@GetSearchCardUrl(result)"
                                        class="editor-view-card-button"
-                                       target="_blank"
-                                       rel="noopener noreferrer">
+                                       @onclick="() => OpenCard(GetSearchCardUrl(result))"
+                                       @onclick:preventDefault="true">
                                         View Card Information
                                     </a>
 
@@ -230,7 +231,9 @@
 
                                     <CardHoverPreview Card="@GetCard(entry)">
 
-                                        <a href="@GetCardUrl(entry)">
+                                        <a href="@GetCardUrl(entry)"
+                                           @onclick="() => OpenCard(GetCardUrl(entry))"
+                                           @onclick:preventDefault="true">
                                             @entry.Name
                                         </a>
 
@@ -317,9 +320,25 @@
 </div>
 
 @code {
-
     [Parameter]
     public Guid Id { get; set; }
+
+    private string ReturnPath => $"/decks/{Id}/edit";
+    private Guid? loadedId;
+    private bool isOpeningCard;
+
+    private sealed record EditorState(
+        List<DeckEntry> WorkingCards,
+        Dictionary<DeckEntry, Card> CardDetails,
+        string NewCardName,
+        int NewCardQuantity,
+        string NewCardSection,
+        List<Card> SearchResults,
+        Card? SelectedCard,
+        bool ShowAllPrintings,
+        string? SearchMessage,
+        string? ErrorMessage,
+        ScryfallSearchFilters SearchFilters);
 
     private Deck? deck;
 
@@ -366,7 +385,7 @@
     private string? searchMessage;
     private bool isSearching = false;
     
-    private readonly ScryfallSearchFilters searchFilters = new();
+    private ScryfallSearchFilters searchFilters = new();
 
     private async Task SearchCards()
     {
@@ -545,8 +564,18 @@
         searchMessage = null;
     }
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
+        if (loadedId != Id)
+            isLoading = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (loadedId == Id)
+            return;
+
+        loadedId = Id;
         isLoading = true;
         errorMessage = null;
 
@@ -572,6 +601,25 @@
                 return;
             }
 
+            var state = await CardNavigation
+                .RestoreAsync<EditorState>(userId, ReturnPath);
+
+            if (state != null)
+            {
+                workingCards = state.WorkingCards;
+                cardDetails = state.CardDetails;
+                newCardName = state.NewCardName;
+                newCardQuantity = state.NewCardQuantity;
+                newCardSection = state.NewCardSection;
+                searchResults = state.SearchResults;
+                selectedCard = state.SelectedCard;
+                showAllPrintings = state.ShowAllPrintings;
+                searchMessage = state.SearchMessage;
+                errorMessage = state.ErrorMessage;
+                searchFilters = state.SearchFilters;
+                return;
+            }
+
             workingCards = deck.Cards
                 .Select(entry => CopyEntry(entry))
                 .ToList();
@@ -585,6 +633,7 @@
         finally
         {
             isLoading = false;
+            StateHasChanged();
         }
     }
 
@@ -818,16 +867,73 @@
         }
     }
 
-    private static string GetCardUrl(DeckEntry entry)
+    private string GetSearchCardUrl(Card card)
     {
-        if (entry.CardId.HasValue &&
-            entry.CardId.Value != Guid.Empty)
+        return CardNavigationService.WithReturn(
+            $"/card/id/{card.Id}",
+            ReturnPath,
+            deck?.Name);
+    }
+
+    private string GetCardUrl(DeckEntry entry)
+    {
+        Card? card = GetCard(entry);
+
+        Guid? cardId = card != null && card.Id != Guid.Empty
+            ? card.Id
+            : entry.CardId;
+
+        string url = cardId.HasValue && cardId.Value != Guid.Empty
+            ? $"/card/id/{cardId.Value}"
+            : "/card-preview?name=" + Uri.EscapeDataString(entry.Name);
+
+        return CardNavigationService.WithReturn(
+            url,
+            ReturnPath,
+            deck?.Name);
+    }
+
+    private async Task OpenCard(string cardUrl)
+    {
+        if (isOpeningCard || isSearching || isSaving ||
+            isLoading || string.IsNullOrWhiteSpace(userId))
         {
-            return $"/card/id/{entry.CardId.Value}";
+            return;
         }
 
-        return "/card?name=" +
-            Uri.EscapeDataString(entry.Name);
+        isOpeningCard = true;
+
+        try
+        {
+            var state = new EditorState(
+                workingCards,
+                cardDetails,
+                newCardName,
+                newCardQuantity,
+                newCardSection,
+                searchResults,
+                selectedCard,
+                showAllPrintings,
+                searchMessage,
+                errorMessage,
+                searchFilters);
+
+            await CardNavigation.SaveAsync(
+                userId,
+                ReturnPath,
+                state);
+
+            Navigation.NavigateTo(cardUrl);
+        }
+        catch (JSException)
+        {
+            errorMessage =
+                "Unable to keep your changes temporarily. Your current edits have not been changed.";
+        }
+        finally
+        {
+            isOpeningCard = false;
+        }
     }
 
     private Card? GetCard(DeckEntry entry)

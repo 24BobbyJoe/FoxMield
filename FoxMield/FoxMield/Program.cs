@@ -37,6 +37,8 @@ builder.Services.AddScoped<ZoneService>();
 builder.Services.AddScoped<PermanentService>();
 builder.Services.AddScoped<CombatService>();
 builder.Services.AddScoped<UserPreferencesService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<CardNavigationService>();
 
 builder.Services.AddAuthentication(
     CookieAuthenticationDefaults.AuthenticationScheme
