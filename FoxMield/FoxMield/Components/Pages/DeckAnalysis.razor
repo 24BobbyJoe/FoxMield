@@ -12,63 +12,220 @@
 @inject CardAnalysisService CardAnalysisService
 @inject NavigationManager Navigation
 
-<PageTitle>Deck Analysis</PageTitle>
+<PageTitle>Deck Analysis | FoxMield</PageTitle>
 
-<h1>Deck Analysis</h1>
+<div class="analysis-page">
 
-@if (isLoading)
-{
-    <div class="loading-container">
-        <div class="loading-spinner"></div>
-        <p>Loading and analyzing your deck...</p>
-    </div>
-}
-else if (decks.Count == 0)
-{
-    <p>You haven't imported any decks yet.</p>
-    <a href="/ImportDeck" class="btn btn-primary">Import a Deck</a>
-}
-else
-{
-    <div class="mb-3">
-        <label for="deckSelect">Select a deck:</label>
+    <div class="analysis-header">
 
-        <select id="deckSelect"
-                class="form-select"
-                @bind="selectedDeckId"
-                @bind:after="AnalyzeSelectedDeck">
-            <option value="">Choose a deck</option>
+        <h1>Deck Analysis</h1>
 
-            @foreach (Deck deck in decks)
-            {
-                <option value="@deck.Id">@deck.Name</option>
-            }
-        </select>
+        <p>
+            Explore your deck's card roles, mechanics,
+            and composition.
+        </p>
+
     </div>
 
-    @if (analysis != null)
+    @if (isLoading)
     {
-        <h2>@analysis.DeckName</h2>
+        <div class="analysis-loading" role="status">
 
-        <p>Unique cards analyzed: @analysis.TotalCardsAnalyzed</p>
+            <div class="analysis-spinner"></div>
 
-        <p>Total card copies: @analysis.TotalCardCopiesAnalyzed</p>
+            <p>Loading and analyzing your deck...</p>
 
-        <h3>Card Roles</h3>
+        </div>
+    }
+    else if (decks.Count == 0)
+    {
+        <div class="analysis-empty">
 
-        @foreach (var role in analysis.RoleCounts)
+            <h2>No Decks Found</h2>
+
+            <p>
+                Import or create a deck to begin analyzing
+                your cards.
+            </p>
+
+            <a href="/deck-import"
+               class="analysis-primary-button">
+                Import a Deck
+            </a>
+
+            <a href="/deck-create"
+               class="analysis-secondary-button">
+                Create a Deck
+            </a>
+
+        </div>
+    }
+    else
+    {
+        <section class="analysis-panel">
+
+            <label for="deckSelect">
+                Select a Deck
+            </label>
+
+            <select id="deckSelect"
+                    class="analysis-select"
+                    @bind="selectedDeckId"
+                    @bind:after="AnalyzeSelectedDeck">
+
+                <option value="">Choose a deck</option>
+
+                @foreach (Deck deck in decks)
+                {
+                    <option value="@deck.Id">
+                        @deck.Name
+                    </option>
+                }
+
+            </select>
+
+        </section>
+
+        @if (analysis != null)
         {
-            <p>@role.Key: @role.Value</p>
+            <div class="analysis-results">
+
+                <h2 class="analysis-deck-name">
+                    @analysis.DeckName
+                </h2>
+
+                <div class="analysis-stat-grid">
+
+                    <div class="analysis-stat">
+
+                        <span>Unique Cards Analyzed</span>
+
+                        <strong>
+                            @analysis.TotalCardsAnalyzed
+                        </strong>
+
+                    </div>
+
+                    <div class="analysis-stat">
+
+                        <span>Total Card Copies</span>
+
+                        <strong>
+                            @analysis.TotalCardCopiesAnalyzed
+                        </strong>
+
+                    </div>
+
+                </div>
+
+                <div class="analysis-results-grid">
+
+                    <section class="analysis-panel">
+
+                        <h3>Card Roles</h3>
+
+                        <p class="analysis-description">
+                            The different purposes cards
+                            serve within your deck.
+                        </p>
+
+                        @if (analysis.RoleCounts.Count == 0)
+                        {
+                            <p class="analysis-description">
+                                No card roles identified.
+                            </p>
+                        }
+                        else
+                        {
+                            @foreach (var role in analysis.RoleCounts
+                                .OrderByDescending(r => r.Value)
+                                .ThenBy(r => r.Key))
+                            {
+                                <div class="analysis-result-row">
+
+                                    <div class="analysis-result-label">
+
+                                        <span>@role.Key</span>
+
+                                        <strong>@role.Value</strong>
+
+                                    </div>
+
+                                    <progress class="analysis-progress"
+                                              value="@role.Value"
+                                              max="@Math.Max(1, analysis.RoleCounts.Values.Max())"
+                                              aria-label="@role.Key">
+                                    </progress>
+
+                                </div>
+                            }
+                        }
+
+                    </section>
+
+                    <section class="analysis-panel">
+
+                        <h3>Mechanics</h3>
+
+                        <p class="analysis-description">
+                            Keywords and mechanics
+                            identified within your deck.
+                        </p>
+
+                        @if (analysis.MechanicCounts.Count == 0)
+                        {
+                            <p class="analysis-description">
+                                No mechanics identified.
+                            </p>
+                        }
+                        else
+                        {
+                            @foreach (var mechanic in analysis.MechanicCounts
+                                .OrderByDescending(m => m.Value)
+                                .ThenBy(m => m.Key))
+                            {
+                                <div class="analysis-result-row">
+
+                                    <div class="analysis-result-label">
+
+                                        <span>@mechanic.Key</span>
+
+                                        <strong>@mechanic.Value</strong>
+
+                                    </div>
+
+                                    <progress class="analysis-progress"
+                                              value="@mechanic.Value"
+                                              max="@Math.Max(1, analysis.MechanicCounts.Values.Max())"
+                                              aria-label="@mechanic.Key">
+                                    </progress>
+
+                                </div>
+                            }
+                        }
+
+                    </section>
+
+                </div>
+
+            </div>
         }
-
-        <h3>Mechanics</h3>
-
-        @foreach (var mechanic in analysis.MechanicCounts)
+        else
         {
-            <p>@mechanic.Key: @mechanic.Value</p>
+            <div class="analysis-empty">
+
+                <h2>Ready to Analyze</h2>
+
+                <p>
+                    Select one of your decks above to
+                    view its analysis.
+                </p>
+
+            </div>
         }
     }
-}
+
+</div>
 
 @code {
     private List<Deck> decks = new();

@@ -463,8 +463,6 @@
 }
 
 .game-card-grid ::deep .card-hover-preview {
-    width: 320px;
-    max-width: 28vw;
     z-index: 2000;
 }
 
