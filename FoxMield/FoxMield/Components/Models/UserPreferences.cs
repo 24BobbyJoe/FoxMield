@@ -6,9 +6,13 @@ namespace FoxMield.Components.Models
 
         public string Theme { get; set; } = "dark";
 
+        public string Language { get; set; } = "english";
+
         public string DefaultDeckView { get; set; } = "list";
 
         public string HoverPopupPosition { get; set; } = "right";
+
+        public int HoverPopupSize { get; set; } = 280;
 
         public double? HoverPopupXPercent { get; set; }
 

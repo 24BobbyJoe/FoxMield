@@ -5,10 +5,11 @@
 
 @inject UserPreferencesService PreferencesService
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
 @inherits LayoutComponentBase
 
-<div class="page @(preferences.Theme == "light" ? "theme-light" : "theme-dark") @(preferences.HoverPopupPosition == "custom" ? "popup-custom" : "")"
-     style="@($"--fx-accent: {preferences.AccentColor}; --fx-popup-x: {((preferences.HoverPopupXPercent ?? 0) / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}; --fx-popup-y: {((preferences.HoverPopupYPercent ?? 50) / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture)};")">
+<div class="page @(preferences.Language == "galactic" ? "language-galactic" : "") @(preferences.Theme == "light" ? "theme-light" : "theme-dark") @(preferences.HoverPopupPosition == "custom" ? "popup-custom" : "")"
+     style="@($"--fx-accent: {preferences.AccentColor}; --fx-popup-size: {preferences.HoverPopupSize}px; --fx-popup-x: {((preferences.HoverPopupXPercent ?? 0) / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}; --fx-popup-y: {((preferences.HoverPopupYPercent ?? 50) / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture)};")">
 
     <div class="sidebar">
         <NavMenu />
@@ -73,6 +74,13 @@
                        rel="noopener noreferrer">Commander Spellbook</a>
                 </span>
             </div>
+
+            <a href="/the-end"
+               class="secret-ending-button"
+               aria-label="Open ending page"
+               data-enhance-nav="false">
+            </a>
+
         </footer>
     </main>
 </div>

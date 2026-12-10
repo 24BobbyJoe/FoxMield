@@ -148,6 +148,19 @@ window.foxMieldPreferences = (() => {
         }
     }
 
+    function applyLanguage(language) {
+        const page = document.querySelector(".page");
+
+        if (!page) {
+            return;
+        }
+
+        page.classList.toggle(
+            "language-galactic",
+            language === "galactic"
+        );
+    }
+
     function applyAppearance(accent, theme) {
         const page = document.querySelector(".page");
 
@@ -160,11 +173,20 @@ window.foxMieldPreferences = (() => {
         page.classList.toggle("theme-dark", theme !== "light");
     }
 
-    function applyPopupPosition(mode, x, y) {
+    function applyPopupPosition(mode, x, y, size) {
         const page = document.querySelector(".page");
 
         if (!page) {
             return;
+        }
+
+        const popupSize = Number(size);
+
+        if (Number.isFinite(popupSize)) {
+            page.style.setProperty(
+                "--fx-popup-size",
+                `${clamp(popupSize, 160, 480)}px`
+            );
         }
 
         const isCustom =
@@ -197,6 +219,7 @@ window.foxMieldPreferences = (() => {
         read,
         dispose,
         applyAppearance,
-        applyPopupPosition
+        applyPopupPosition,
+        applyLanguage
     };
 })();
