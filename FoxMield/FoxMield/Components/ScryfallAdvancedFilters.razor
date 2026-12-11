@@ -1,0 +1,156 @@
+﻿@using FoxMield.Components.Models
+
+<details class="scryfall-filters">
+
+    <summary>Advanced Filters</summary>
+
+    <div class="scryfall-filters-content">
+
+        <p class="scryfall-filters-hint">
+            Combine filters to narrow your search.
+            Leave fields blank to ignore them.
+        </p>
+
+        <div class="scryfall-filters-grid">
+
+            <div class="scryfall-field">
+                <label for="filter-colors">Card Colors</label>
+
+                <input id="filter-colors"
+                       type="text"
+                       placeholder="R, UG, WUBRG, C"
+                       @bind="Filters.Colors" />
+
+                <select aria-label="Card color matching"
+                        @bind="Filters.ColorMode">
+                    <option value="contains">Includes Colors</option>
+                    <option value="exact">Exactly These Colors</option>
+                    <option value="within">Only These Colors</option>
+                </select>
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-identity">Color Identity</label>
+
+                <input id="filter-identity"
+                       type="text"
+                       placeholder="W, UB, WUBRG, C"
+                       @bind="Filters.ColorIdentity" />
+
+                <select aria-label="Color identity matching"
+                        @bind="Filters.IdentityMode">
+                    <option value="within">Within These Colors</option>
+                    <option value="exact">Exactly These Colors</option>
+                    <option value="contains">Includes These Colors</option>
+                </select>
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-min-mana">Minimum Mana Value</label>
+
+                <input id="filter-min-mana"
+                       type="number"
+                       min="0"
+                       placeholder="Any"
+                       @bind="Filters.MinimumManaValue" />
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-max-mana">Maximum Mana Value</label>
+
+                <input id="filter-max-mana"
+                       type="number"
+                       min="0"
+                       placeholder="Any"
+                       @bind="Filters.MaximumManaValue" />
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-mana-cost">Mana Cost Symbols</label>
+
+                <input id="filter-mana-cost"
+                       type="text"
+                       placeholder="{2}{R}"
+                       @bind="Filters.ManaCost" />
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-type">Card Type</label>
+
+                <input id="filter-type"
+                       type="text"
+                       placeholder="Creature, Artifact, Instant..."
+                       @bind="Filters.CardType" />
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-rarity">Rarity</label>
+
+                <select id="filter-rarity"
+                        @bind="Filters.Rarity">
+                    <option value="">Any Rarity</option>
+                    <option value="common">Common</option>
+                    <option value="uncommon">Uncommon</option>
+                    <option value="rare">Rare</option>
+                    <option value="mythic">Mythic Rare</option>
+                </select>
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-set">Set Code</label>
+
+                <input id="filter-set"
+                       type="text"
+                       placeholder="e.g. MH3, LCI"
+                       @bind="Filters.SetCode" />
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-oracle">Oracle Text</label>
+
+                <input id="filter-oracle"
+                       type="text"
+                       placeholder="Flying, draw a card..."
+                       @bind="Filters.OracleText" />
+            </div>
+
+            <div class="scryfall-field">
+                <label for="filter-format">Format Legality</label>
+
+                <select id="filter-format"
+                        @bind="Filters.Format">
+                    <option value="">Any Format</option>
+                    <option value="commander">Commander</option>
+                    <option value="standard">Standard</option>
+                    <option value="pioneer">Pioneer</option>
+                    <option value="modern">Modern</option>
+                    <option value="legacy">Legacy</option>
+                    <option value="vintage">Vintage</option>
+                    <option value="pauper">Pauper</option>
+                    <option value="brawl">Brawl</option>
+                    <option value="historic">Historic</option>
+                    <option value="timeless">Timeless</option>
+                </select>
+            </div>
+
+        </div>
+
+        <div class="scryfall-filters-actions">
+            <button type="button" @onclick="ClearFilters">
+                Clear Filters
+            </button>
+        </div>
+
+    </div>
+
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public ScryfallSearchFilters Filters { get; set; } = new();
+
+    private void ClearFilters()
+    {
+        Filters.Clear();
+    }
+}

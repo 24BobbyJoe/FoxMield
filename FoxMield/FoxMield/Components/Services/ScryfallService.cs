@@ -306,7 +306,7 @@ namespace FoxMield.Components.Services
 
                     if (i + 75 < identifiers.Count)
                     {
-                        await Task.Delay(100);
+                        await Task.Delay(500);
                     }
                 }
             }
@@ -317,7 +317,8 @@ namespace FoxMield.Components.Services
             string query,
             bool includeAllPrintings = false,
             bool includeExtras = false,
-            int maxResults = 100)
+            int maxResults = 100,
+            bool useScryfallSyntax = false)
         {
             query = query.Trim();
 
@@ -327,7 +328,7 @@ namespace FoxMield.Components.Services
             }
 
             string cacheKey =
-                $"{query}|{includeAllPrintings}|{includeExtras}|{maxResults}";
+                $"{useScryfallSyntax}|{query}|{includeAllPrintings}|{includeExtras}|{maxResults}";
 
             if (CardSearchCache.TryGetValue(
                     cacheKey, out var cached) &&
@@ -343,7 +344,9 @@ namespace FoxMield.Components.Services
                 .Replace("\\", "\\\\")
                 .Replace("\"", "\\\"");
 
-            string searchQuery = $"name:\"{safeQuery}\"";
+            string searchQuery = useScryfallSyntax
+                ? query
+                : $"name:\"{safeQuery}\"";
 
             string? url =
                 "cards/search?q=" +
@@ -408,6 +411,30 @@ namespace FoxMield.Components.Services
             );
 
             return cards.ToList();
+        }
+
+        public async Task<List<Card>> SearchAdvancedCardsAsync(
+            string scryfallQuery,
+            bool showAllPrintings = false)
+        {
+            if (string.IsNullOrWhiteSpace(scryfallQuery))
+            {
+                return new List<Card>();
+            }
+
+            var results = await SearchCardsAsync(
+                scryfallQuery,
+                includeAllPrintings: showAllPrintings,
+                includeExtras: true,
+                maxResults: 100,
+                useScryfallSyntax: true
+            );
+
+            return results
+                .OrderBy(card => card.Name)
+                .ThenBy(card => card.SetCode)
+                .ThenBy(card => card.CollectorNumber)
+                .ToList();
         }
 
         public async Task<List<Card>> GetCardPrintingsAsync(

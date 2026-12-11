@@ -490,3 +490,24 @@
 .page.theme-light .mana-generic {
     border-color: rgba(0, 0, 0, 0.15);
 }
+.card-return-button {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    margin-bottom: 24px;
+    padding: 10px 16px;
+    border: 1px solid var(--fx-accent, #e03547);
+    border-radius: 8px;
+    color: var(--fx-text, #f5f5f5);
+    background: var(--fx-accent-soft, #35242a);
+    text-decoration: none;
+    font-weight: 600;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+    .card-return-button:hover,
+    .card-return-button:focus-visible {
+        background: var(--fx-accent, #e03547);
+        color: #ffffff;
+    }

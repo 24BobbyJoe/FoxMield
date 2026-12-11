@@ -356,7 +356,8 @@
     left: 0;
     top: 0;
     z-index: 1;
-    width: min(280px, 24vw);
+    width: min( var(--fx-popup-size, 280px), 40vw, calc(80dvh * 5 / 7) );
+    box-sizing: border-box;
     aspect-ratio: 5 / 7;
     border: 3px dashed #e03547;
     border-radius: 14px;
@@ -565,3 +566,101 @@
     .popup-placement-actions button:first-child:hover {
         border-color: var(--settings-accent);
     }
+.popup-size-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    margin-bottom: 24px;
+    background-color: var(--fx-surface);
+    border: 1px solid var(--fx-border);
+    border-radius: 10px;
+}
+
+.popup-size-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+    .popup-size-heading strong {
+        color: var(--fx-heading);
+        font-size: 16px;
+    }
+
+.popup-size-value {
+    color: var(--fx-accent);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.popup-size-slider {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--fx-accent);
+    cursor: pointer;
+}
+
+    .popup-size-slider:focus-visible {
+        outline: 2px solid var(--fx-accent);
+        outline-offset: 5px;
+    }
+
+.popup-size-labels {
+    display: flex;
+    justify-content: space-between;
+    color: var(--fx-muted);
+    font-size: 13px;
+}
+
+.popup-size-preview-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background-color: var(--fx-background);
+    border: 1px solid var(--fx-border);
+    border-radius: 10px;
+}
+
+.popup-size-preview {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    max-width: min(100%, 40vw, calc(80dvh * 5 / 7));
+    aspect-ratio: 5 / 7;
+    box-sizing: border-box;
+    background-color: var(--fx-accent-soft);
+    border: 2px dashed var(--fx-accent);
+    border-radius: 12px;
+    color: var(--fx-heading);
+    transition: width 0.15s ease;
+    text-align: center;
+}
+
+    .popup-size-preview span {
+        color: var(--fx-muted);
+        font-size: 14px;
+    }
+
+    .popup-size-preview strong {
+        font-size: 20px;
+    }
+
+.popup-size-settings .settings-secondary-button {
+    align-self: flex-end;
+}
+
+.language-preview {
+    font-size: 28px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--fx-accent);
+}
+
+.galactic-preview {
+    font-family: 'Galactic', sans-serif;
+}

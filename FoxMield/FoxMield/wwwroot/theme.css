@@ -193,11 +193,10 @@
     }
 
     .page.popup-custom .card-hover-preview {
-        --popup-width: min(280px, 24vw);
-        --popup-height: min(80dvh, calc(var(--popup-width) * 1.4));
+        --popup-width: min( var(--fx-popup-size, 280px), 40vw, calc(80dvh * 5 / 7) );
+        --popup-height: calc(var(--popup-width) * 1.4);
         position: fixed;
         width: var(--popup-width);
-        max-width: 24vw;
         right: auto;
         left: calc((100vw - var(--popup-width)) * var(--fx-popup-x, 0));
         top: calc((100dvh - var(--popup-height)) * var(--fx-popup-y, 0.5));
@@ -213,4 +212,66 @@
     .page.popup-custom .card-hover-preview {
         display: none;
     }
+}
+
+.page .site-footer {
+    position: relative;
+}
+
+.secret-ending-button {
+    display: none;
+}
+
+.page:has(.personalization-page) .secret-ending-button {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 60px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+    z-index: 100;
+}
+
+.secret-ending-button:focus-visible {
+    outline: 2px solid var(--fx-accent);
+    outline-offset: -4px;
+}
+
+@font-face {
+    font-family: 'Galactic';
+    src: url('/fonts/galactic-simple.otf') format('truetype');
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    unicode-range: U+0041-005A, U+0061-007A;
+}
+
+.page.language-galactic {
+    font-family: 'Galactic', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+    .page.language-galactic input,
+    .page.language-galactic textarea,
+    .page.language-galactic select,
+    .page.language-galactic option,
+    .page.language-galactic button {
+        font-family: 'Galactic', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+
+        .page.language-galactic input::placeholder,
+        .page.language-galactic textarea::placeholder {
+            font-family: inherit;
+        }
+
+    .page.language-galactic .language-readable,
+    .page.language-galactic .language-readable * {
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+
+.page .language-readable .galactic-preview {
+    font-family: 'Galactic', sans-serif;
 }

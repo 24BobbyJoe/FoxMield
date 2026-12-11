@@ -11,6 +11,8 @@
         public DateTimeOffset ImportedAt { get; set; } =
             DateTimeOffset.UtcNow;
 
+        public DateTimeOffset? PinnedAt { get; set; }
+
         public List<DeckEntry> Cards { get; set; } = new();
 
         public int CommanderCount =>

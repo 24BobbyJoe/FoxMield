@@ -104,14 +104,55 @@ main {
         right: 16px;
     }
 
+
 .site-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
     width: 100%;
-    padding: 18px 44px;
-    background-color: #19191d;
-    border-top: 1px solid #303035;
-    color: #9999a3;
+    padding: 24px 44px;
+    background-color: var(--fx-surface, #19191d);
+    border-top: 1px solid var(--fx-border, #303035);
+    color: var(--fx-muted, #9999a3);
     text-align: center;
     font-size: 13px;
+}
+
+.site-footer-brand {
+    color: var(--fx-heading, #ffffff);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.site-footer-credits {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 24px;
+}
+
+    .site-footer-credits a {
+        color: var(--fx-accent, #e03547);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+        .site-footer-credits a:hover {
+            text-decoration: underline;
+        }
+
+        .site-footer-credits a:focus-visible {
+            outline: 2px solid var(--fx-accent, #e03547);
+            outline-offset: 3px;
+        }
+
+.site-footer-disclaimer {
+    max-width: 760px;
+    margin: 0;
+    color: var(--fx-muted, #9999a3);
+    font-size: 11px;
+    line-height: 1.6;
 }
 
 @media (max-width: 640.98px) {
@@ -150,3 +191,27 @@ main {
     .page:has(::deep .goldfish-page) .site-footer {
         display: none;
     }
+
+@media (max-width: 640.98px) {
+    .site-footer:has(.secret-ending-button) {
+        padding-inline: 44px;
+    }
+}
+
+.page:has(::deep .ending-page) .sidebar,
+.page:has(::deep .ending-page) .top-row,
+.page:has(::deep .ending-page) .site-footer {
+    display: none;
+}
+
+.page:has(::deep .ending-page) main {
+    width: 100%;
+    min-height: 100dvh;
+}
+
+.page:has(::deep .ending-page) .content {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+}

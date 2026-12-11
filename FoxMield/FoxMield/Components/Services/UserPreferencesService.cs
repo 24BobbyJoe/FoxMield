@@ -60,6 +60,17 @@ namespace FoxMield.Components.Services
             string theme = preferences.Theme?.Trim().ToLowerInvariant()
                 ?? "";
 
+            string language = preferences.Language?
+                .Trim()
+                .ToLowerInvariant() 
+                ?? "english";
+
+            if (language != "english" && language != "galactic")
+            {
+                throw new ArgumentException(
+                    "Invalid language setting.");
+            }
+
             string deckView = preferences.DefaultDeckView?
                 .Trim().ToLowerInvariant() ?? "";
 
@@ -105,12 +116,20 @@ namespace FoxMield.Components.Services
                 }
             }
 
+            if (preferences.HoverPopupSize < 160 || preferences.HoverPopupSize > 480)
+            {
+                throw new ArgumentException(
+                    "Hover popup size must be between 160 and 480 pixels.");
+            }
+
             UserPreferences cleanedPreferences = new()
             {
                 AccentColor = preferences.AccentColor.ToLowerInvariant(),
                 Theme = theme,
+                Language = language,
                 DefaultDeckView = deckView,
                 HoverPopupPosition = popupPosition,
+                HoverPopupSize = preferences.HoverPopupSize,
                 HoverPopupXPercent = popupPosition == "custom"
                     ? preferences.HoverPopupXPercent
                     : null,

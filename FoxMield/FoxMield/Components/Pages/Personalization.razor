@@ -142,6 +142,48 @@
 
         </section>
 
+        <section class="settings-panel language-readable">
+
+            <h2>Language</h2>
+
+            <p class="settings-description">
+                Choose how text is displayed throughout FoxMield.
+            </p>
+
+            <div class="settings-choice-grid">
+
+                <button type="button"
+                        class="settings-choice @(preferences.Language == "english" ? "selected" : "")"
+                        @onclick='() => preferences.Language = "english"'>
+
+                    <span class="language-preview">
+                        Aa Bb Cc
+                    </span>
+
+                    <strong>English</strong>
+
+                    <span>Standard English alphabet.</span>
+
+                </button>
+
+                <button type="button"
+                        class="settings-choice @(preferences.Language == "galactic" ? "selected" : "")"
+                        @onclick='() => preferences.Language = "galactic"'>
+
+                    <span class="language-preview galactic-preview">
+                        Aa Bb Cc
+                    </span>
+
+                    <strong>Standard Galactic Alphabet</strong>
+
+                    <span>Minecraft enchanting table alphabet.</span>
+
+                </button>
+
+            </div>
+
+        </section>
+
         <section class="settings-panel">
 
             <h2>Default Deck View</h2>
@@ -189,6 +231,55 @@
                 over card names.
             </p>
 
+            <div class="popup-size-settings">
+
+                <div class="popup-size-heading">
+
+                    <strong>Popup Size</strong>
+
+                    <span class="popup-size-value">
+                        @preferences.HoverPopupSize px
+                    </span>
+
+                </div>
+
+                <input type="range"
+                       class="popup-size-slider"
+                       min="160"
+                       max="480"
+                       step="20"
+                       aria-label="Card hover popup size"
+                       @bind="preferences.HoverPopupSize"
+                       @bind:event="oninput" />
+
+                <div class="popup-size-labels">
+                    <span>Small</span>
+                    <span>Large</span>
+                </div>
+
+                <div class="popup-size-preview-area">
+
+                    <div class="popup-size-preview"
+                         style="@($"width: {preferences.HoverPopupSize}px;")">
+
+                        <span>Card Preview</span>
+
+                        <strong>
+                            @preferences.HoverPopupSize px
+                        </strong>
+
+                    </div>
+
+                </div>
+
+                <button type="button"
+                        class="settings-secondary-button"
+                        @onclick="ResetPopupSize">
+                    Reset Size to Default
+                </button>
+
+            </div>
+
             <div class="popup-position-info">
 
                 <div>
@@ -227,7 +318,7 @@
         <div class="settings-actions">
 
             <button type="button"
-                    class="settings-save-button"
+                    class="settings-save-button language-readable"
                     disabled="@isSaving"
                     @onclick="SavePreferences">
 
@@ -273,7 +364,8 @@
         </div>
 
         <div id="popup-drag-target"
-             class="popup-placement-outline">
+             class="popup-placement-outline"
+             style="@($"--fx-popup-size: {preferences.HoverPopupSize}px;")">
 
             <div class="popup-outline-content">
 
@@ -389,10 +481,16 @@
                 );
 
                 await JS.InvokeVoidAsync(
+                    "foxMieldPreferences.applyLanguage",
+                    preferences.Language
+                );
+
+                await JS.InvokeVoidAsync(
                     "foxMieldPreferences.applyPopupPosition",
                     preferences.HoverPopupPosition,
                     preferences.HoverPopupXPercent,
-                    preferences.HoverPopupYPercent
+                    preferences.HoverPopupYPercent,
+                    preferences.HoverPopupSize
                 );
 
                 statusMessage = "Preferences saved successfully!";
@@ -483,5 +581,11 @@
     {
         public double X { get; set; }
         public double Y { get; set; }
+    }
+
+    private void ResetPopupSize()
+    {
+        preferences.HoverPopupSize = 280;
+        statusMessage = null;
     }
 }
