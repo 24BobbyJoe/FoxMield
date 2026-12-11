@@ -5,57 +5,157 @@ namespace FoxMield.Components.Services
 {
     public class CardAnalysisService
     {
+        private static readonly HashSet<string> GameChangerNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Ad Nauseam",
+            "Ancient Tomb",
+            "Aura Shards",
+            "Biorhythm",
+            "Bolas's Citadel",
+            "Braids, Cabal Minion",
+            "Chrome Mox",
+            "Coalition Victory",
+            "Consecrated Sphinx",
+            "Crop Rotation",
+            "Cyclonic Rift",
+            "Demonic Tutor",
+            "Drannith Magistrate",
+            "Enlightened Tutor",
+            "Farewell",
+            "Field of the Dead",
+            "Fierce Guardianship",
+            "Force of Will",
+            "Gamble",
+            "Gaea's Cradle",
+            "Gifts Ungiven",
+            "Glacial Chasm",
+            "Grand Arbiter Augustin IV",
+            "Grim Monolith",
+            "Humility",
+            "Imperial Seal",
+            "Intuition",
+            "Jeska's Will",
+            "Lion's Eye Diamond",
+            "Mana Vault",
+            "Mishra's Workshop",
+            "Mox Diamond",
+            "Mystical Tutor",
+            "Narset, Parter of Veils",
+            "Natural Order",
+            "Necropotence",
+            "Notion Thief",
+            "Opposition Agent",
+            "Orcish Bowmasters",
+            "Panoptic Mirror",
+            "Rhystic Study",
+            "Seedborn Muse",
+            "Serra's Sanctum",
+            "Smothering Tithe",
+            "Survival of the Fittest",
+            "Teferi's Protection",
+            "Tergrid, God of Fright",
+            "Thassa's Oracle",
+            "The One Ring",
+            "The Tabernacle at Pendrell Vale",
+            "Underworld Breach",
+            "Vampiric Tutor",
+            "Worldly Tutor"
+        };
+
         public CardAnalysis AnalyzeCard(Card card)
         {
-            CardAnalysis analysis = new CardAnalysis
+            CardAnalysis analysis = new()
             {
                 CardId = card.Id,
                 CardName = card.Name
             };
 
             string oracle = card.OracleText?.ToLowerInvariant() ?? "";
-            string type = card.TypeLine.ToLowerInvariant();
+            string type = card.TypeLine?.ToLowerInvariant() ?? "";
+            string name = card.Name?.Trim() ?? "";
+
+            DetectGameChanger(analysis, name);
+            DetectRoles(analysis, oracle, type);
+            DetectMechanics(analysis, card, oracle);
+            DetectWinConditions(analysis, oracle);
+            DetectComboPotential(analysis, oracle, type);
+
+            return analysis;
+        }
+
+        private void DetectGameChanger(CardAnalysis analysis, string name)
+        {
+            if (!GameChangerNames.Contains(name))
+                return;
+
+            analysis.IsGameChanger = true;
+            analysis.Reasons.Add("This card is on the maintained Commander Game Changers list.");
+        }
+
+        private void DetectRoles(CardAnalysis analysis, string oracle, string type)
+        {
+            if (type.Contains("creature"))
+                AddRole(analysis, "Creature");
+
+            if (type.Contains("land"))
+                AddRole(analysis, "Land");
+
+            if (type.Contains("artifact"))
+                AddRole(analysis, "Artifact");
+
+            if (type.Contains("enchantment"))
+                AddRole(analysis, "Enchantment");
+
+            if (type.Contains("planeswalker"))
+                AddRole(analysis, "Planeswalker");
+
+            if (type.Contains("instant"))
+                AddRole(analysis, "Instant");
+
+            if (type.Contains("sorcery"))
+                AddRole(analysis, "Sorcery");
 
             // Ramp
-            if ((oracle.Contains("add") && oracle.Contains("mana")) ||
-                (oracle.Contains("search your library") &&
-                 (oracle.Contains("land card") || oracle.Contains("land type"))) ||
-                (oracle.Contains("put") &&
-                 oracle.Contains("land") &&
-                 oracle.Contains("battlefield")) ||
+            if (oracle.Contains("add ") && oracle.Contains("mana") ||
+                oracle.Contains("search your library") &&
+                (oracle.Contains("land card") || oracle.Contains("basic land")) ||
+                oracle.Contains("put a land") && oracle.Contains("battlefield") ||
+                oracle.Contains("put that card onto the battlefield") &&
+                oracle.Contains("land") ||
                 oracle.Contains("additional land") ||
                 oracle.Contains("play an additional land"))
             {
-                analysis.Roles.Add("Ramp");
-                analysis.Reasons.Add("Accelerates mana production or land development.");
+                AddRole(analysis, "Ramp", "Accelerates mana production or land development.");
             }
 
             // Card draw
-            if (oracle.Contains("draw"))
+            if (oracle.Contains("draw a card") ||
+                oracle.Contains("draw cards") ||
+                oracle.Contains("draw X cards") ||
+                oracle.Contains("draw that many cards"))
             {
-                analysis.Roles.Add("Card Draw");
-                analysis.Reasons.Add("Contains a card draw effect.");
+                AddRole(analysis, "Card Draw", "Provides card advantage by drawing cards.");
             }
 
             // Tutors
-            if (oracle.Contains("search your library"))
+            if (oracle.Contains("search your library") ||
+                oracle.Contains("search your graveyard") ||
+                oracle.Contains("search your hand"))
             {
-                analysis.Roles.Add("Tutor");
-                analysis.Reasons.Add("Searches the library for a card.");
+                AddRole(analysis, "Tutor", "Searches a zone for a specific card.");
             }
 
-
-            /// Removal
+            // Single-target removal
             if (oracle.Contains("destroy target") ||
                 oracle.Contains("exile target") ||
                 oracle.Contains("counter target spell") ||
-                oracle.Contains("deals") && oracle.Contains("damage to") ||
-                oracle.Contains("gets -") && oracle.Contains("until end of turn"))
+                oracle.Contains("counter target activated ability") ||
+                oracle.Contains("deals") && oracle.Contains("damage to target") ||
+                oracle.Contains("gets -") && oracle.Contains("until end of turn") ||
+                oracle.Contains("sacrifice target"))
             {
-                analysis.Roles.Add("Removal");
-                analysis.Reasons.Add("Can remove or neutralize an opponent's card.");
+                AddRole(analysis, "Removal", "Can remove or neutralize an opposing card.");
             }
-
 
             // Board wipes
             if (oracle.Contains("destroy all") ||
@@ -63,10 +163,12 @@ namespace FoxMield.Components.Services
                 oracle.Contains("each creature") && oracle.Contains("damage") ||
                 oracle.Contains("each creature") && oracle.Contains("-") ||
                 oracle.Contains("all creatures get") ||
-                oracle.Contains("each player sacrifices"))
+                oracle.Contains("each player sacrifices") ||
+                oracle.Contains("all nonland permanents") ||
+                oracle.Contains("all artifacts") ||
+                oracle.Contains("all enchantments"))
             {
-                analysis.Roles.Add("Board Wipe");
-                analysis.Reasons.Add("Can affect multiple permanents or players' boards.");
+                AddRole(analysis, "Board Wipe", "Can affect multiple permanents or players' boards.");
             }
 
             // Reanimation
@@ -74,16 +176,199 @@ namespace FoxMield.Components.Services
                 oracle.Contains("graveyard") &&
                 (oracle.Contains("battlefield") || oracle.Contains("hand")))
             {
-                analysis.Roles.Add("Reanimation");
-                analysis.Reasons.Add("Moves cards from a graveyard to another zone.");
+                AddRole(analysis, "Reanimation", "Returns cards from a graveyard to another zone.");
             }
 
+            // Recursion
+            if (oracle.Contains("from your graveyard to your hand") ||
+                oracle.Contains("from your graveyard to the battlefield") ||
+                oracle.Contains("return target") && oracle.Contains("graveyard"))
+            {
+                AddRole(analysis, "Recursion", "Allows cards or resources to be reused from the graveyard.");
+            }
+
+            // Protection
+            if (oracle.Contains("hexproof") ||
+                oracle.Contains("indestructible") ||
+                oracle.Contains("protection from") ||
+                oracle.Contains("phase out") ||
+                oracle.Contains("prevent all damage") ||
+                oracle.Contains("can't be countered") ||
+                oracle.Contains("you gain hexproof"))
+            {
+                AddRole(analysis, "Protection", "Protects you or your permanents from opposing interaction.");
+            }
+
+            // Token generation
+            if (oracle.Contains("create a ") && oracle.Contains("token") ||
+                oracle.Contains("create X ") && oracle.Contains("token") ||
+                oracle.Contains("create that many") && oracle.Contains("token"))
+            {
+                AddRole(analysis, "Token Generation", "Creates creature or noncreature tokens.");
+            }
+
+            // Sacrifice outlets
+            if (oracle.Contains("sacrifice a creature") ||
+                oracle.Contains("sacrifice another creature") ||
+                oracle.Contains("sacrifice a permanent") ||
+                oracle.Contains("sacrifice another permanent"))
+            {
+                AddRole(analysis, "Sacrifice Outlet", "Can sacrifice permanents for an effect or resource.");
+            }
+
+            // Counter manipulation
+            if (oracle.Contains("put a +1/+1 counter") ||
+                oracle.Contains("put an additional") && oracle.Contains("counter") ||
+                oracle.Contains("proliferate") ||
+                oracle.Contains("remove a counter") ||
+                oracle.Contains("double the number of counters"))
+            {
+                AddRole(analysis, "Counter Support", "Creates, modifies, or manipulates counters.");
+            }
+
+            // Stax and resource denial
+            if (oracle.Contains("players can't") ||
+                oracle.Contains("opponents can't") ||
+                oracle.Contains("can't cast more than") ||
+                oracle.Contains("doesn't untap during") ||
+                oracle.Contains("skip your") ||
+                oracle.Contains("activated abilities of") && oracle.Contains("can't be activated"))
+            {
+                AddRole(analysis, "Stax / Restriction", "Restricts actions, resources, or abilities.");
+            }
+
+            // Discard
+            if (oracle.Contains("discard a card") ||
+                oracle.Contains("discards a card") ||
+                oracle.Contains("discard their hand") ||
+                oracle.Contains("discard your hand"))
+            {
+                AddRole(analysis, "Discard", "Makes players discard cards.");
+            }
+
+            // Life gain
+            if (oracle.Contains("you gain") && oracle.Contains("life") ||
+                oracle.Contains("gains") && oracle.Contains("life"))
+            {
+                AddRole(analysis, "Life Gain", "Increases one or more players' life totals.");
+            }
+
+            // Life loss / life payment
+            if (oracle.Contains("loses") && oracle.Contains("life") ||
+                oracle.Contains("pay") && oracle.Contains("life"))
+            {
+                AddRole(analysis, "Life Loss / Payment", "Uses or reduces life totals.");
+            }
+
+            // Extra turns
+            if (oracle.Contains("take an extra turn"))
+            {
+                AddRole(analysis, "Extra Turns", "Allows an additional turn.");
+            }
+
+            // Combat support
+            if (oracle.Contains("can't be blocked") ||
+                oracle.Contains("gains flying") ||
+                oracle.Contains("double strike") ||
+                oracle.Contains("extra combat phase") ||
+                oracle.Contains("additional combat phase"))
+            {
+                AddRole(analysis, "Combat Support", "Improves combat damage or combat opportunities.");
+            }
+
+            // Land destruction / mass land denial
+            if (oracle.Contains("destroy all lands") ||
+                oracle.Contains("exile all lands") ||
+                oracle.Contains("each player sacrifices") && oracle.Contains("land"))
+            {
+                AddRole(analysis, "Land Denial", "Can remove or restrict access to lands.");
+            }
+        }
+
+        private void DetectMechanics(CardAnalysis analysis, Card card, string oracle)
+        {
+            foreach (string keyword in card.Keywords ?? Array.Empty<string>())
+            {
+                if (!string.IsNullOrWhiteSpace(keyword))
+                    AddMechanic(analysis, keyword);
+            }
+
+            if (oracle.Contains("cascade"))
+                AddMechanic(analysis, "Cascade");
+
+            if (oracle.Contains("storm"))
+                AddMechanic(analysis, "Storm");
+
+            if (oracle.Contains("discover"))
+                AddMechanic(analysis, "Discover");
+
+            if (oracle.Contains("proliferate"))
+                AddMechanic(analysis, "Proliferate");
+
+            if (oracle.Contains("populate"))
+                AddMechanic(analysis, "Populate");
+
+            if (oracle.Contains("connive"))
+                AddMechanic(analysis, "Connive");
+
+            if (oracle.Contains("venture into the dungeon") ||
+                oracle.Contains("venture into a dungeon"))
+                AddMechanic(analysis, "Venture");
+
+            if (oracle.Contains("daybound") || oracle.Contains("nightbound"))
+                AddMechanic(analysis, "Daybound / Nightbound");
+
+            if (oracle.Contains("suspend"))
+                AddMechanic(analysis, "Suspend");
+
+            if (oracle.Contains("foretell"))
+                AddMechanic(analysis, "Foretell");
+
+            if (oracle.Contains("flashback"))
+                AddMechanic(analysis, "Flashback");
+
+            if (oracle.Contains("escape"))
+                AddMechanic(analysis, "Escape");
+
+            if (oracle.Contains("madness"))
+                AddMechanic(analysis, "Madness");
+
+            if (oracle.Contains("kicker"))
+                AddMechanic(analysis, "Kicker");
+
+            if (oracle.Contains("mutate"))
+                AddMechanic(analysis, "Mutate");
+
+            if (oracle.Contains("meld"))
+                AddMechanic(analysis, "Meld");
+
+            if (oracle.Contains("reconfigure"))
+                AddMechanic(analysis, "Reconfigure");
+
+            if (oracle.Contains("saga") || card.TypeLine.Contains("Saga", StringComparison.OrdinalIgnoreCase))
+                AddMechanic(analysis, "Saga");
+
+            if (oracle.Contains("treasure token") || oracle.Contains("create a treasure"))
+                AddMechanic(analysis, "Treasure");
+
+            if (oracle.Contains("food token") || oracle.Contains("create a food"))
+                AddMechanic(analysis, "Food");
+
+            if (oracle.Contains("clue token") || oracle.Contains("create a clue"))
+                AddMechanic(analysis, "Clue");
+
+            if (oracle.Contains("incubate"))
+                AddMechanic(analysis, "Incubate");
+
+            if (oracle.Contains("discover"))
+                AddMechanic(analysis, "Discover");
+        }
 
 
-            // Win Conditions
+        private void DetectWinConditions(CardAnalysis analysis, string oracle)
+        {
             string[] winSentences = oracle
-                .Split(new[] { '.', '\n', '\r' },
-                    StringSplitOptions.RemoveEmptyEntries)
+                .Split(new[] { '.', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(sentence =>
                     sentence.Contains("win the game") ||
                     sentence.Contains("wins the game") ||
@@ -91,520 +376,273 @@ namespace FoxMield.Components.Services
                     sentence.Contains("loses the game"))
                 .ToArray();
 
+            string winText = string.Join(" ", winSentences);
+
             if (winSentences.Length > 0)
             {
                 analysis.IsWinCondition = true;
 
-                analysis.IsConditionalWinCondition = winSentences.Any(sentence =>
-                    sentence.Contains("if ") ||
-                    sentence.Contains("unless ") ||
-                    sentence.Contains("as long as") ||
-                    sentence.Contains("for each") ||
-                    sentence.Contains("when ") ||
-                    sentence.Contains("whenever ") ||
-                    sentence.Contains("at the beginning of") ||
-                    sentence.Contains("at the end of"));
+                bool conditional = winText.Contains("if ") ||
+                                   winText.Contains("unless ") ||
+                                   winText.Contains("as long as") ||
+                                   winText.Contains("for each") ||
+                                   winText.Contains("when ") ||
+                                   winText.Contains("whenever ") ||
+                                   winText.Contains("at the beginning of") ||
+                                   winText.Contains("at the end of");
 
-                analysis.IsDirectWinCondition =
-                    !analysis.IsConditionalWinCondition;
+                analysis.IsConditionalWinCondition = conditional;
+                analysis.IsDirectWinCondition = !conditional;
 
                 if (analysis.IsDirectWinCondition)
                 {
-                    analysis.WinConditionTypes.Add("Direct");
+                    if (!analysis.WinConditionTypes.Contains("Direct"))
+                        analysis.WinConditionTypes.Add("Direct");
+
                     analysis.Reasons.Add("Contains a direct game-winning effect.");
                 }
                 else
                 {
-                    analysis.Reasons.Add("Contains a game-winning effect with additional conditions.");
+                    analysis.Reasons.Add("Contains a game-winning effect that depends on additional conditions.");
                 }
             }
 
-            // Empty library draw win
-            if (oracle.Contains("draw a card") &&
-                (oracle.Contains("library has no cards") ||
-                 oracle.Contains("no cards in your library") ||
-                 oracle.Contains("would draw a card") &&
-                 oracle.Contains("library")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("EmptyLibraryDraw");
-                analysis.Reasons.Add("Can win when a card would be drawn from an empty library.");
-            }
-
-            // Devotion compared to library size
-            if (oracle.Contains("devotion") &&
-                oracle.Contains("library") &&
-                oracle.Contains("win the game"))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("DevotionVsLibrary");
-                analysis.Reasons.Add("Can win by having sufficient devotion compared to library size.");
-            }
-
-            // Life Total - High
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("50 or more life") ||
-                 oracle.Contains("40 or more life") ||
-                 oracle.Contains("life total is") && oracle.Contains("or greater")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("LifeTotalHigh");
-                analysis.Reasons.Add("Can win by reaching a specified high life total.");
-            }
-
-            // Life Total - Exact
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("exactly 1 life") ||
-                 oracle.Contains("exactly") && oracle.Contains("life total")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("LifeTotalExact");
-                analysis.Reasons.Add("Can win by reaching an exact life total.");
-            }
-
-            // Life Total - Comparison
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("highest life total") ||
-                 oracle.Contains("greater than each opponent") ||
-                 oracle.Contains("more life than each opponent")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("LifeTotalComparison");
-                analysis.Reasons.Add("Can win by having a higher life total than opponents.");
-            }
-
-            // Hand Size
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("cards in your hand") ||
-                 oracle.Contains("card in your hand")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("HandSize");
-                analysis.Reasons.Add("Can win by maintaining a specified hand size.");
-            }
-
-            // Library Size
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("cards in your library") ||
-                 oracle.Contains("card in your library")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("LibrarySize");
-                analysis.Reasons.Add("Can win by meeting a specified library size.");
-            }
-
-            // Graveyard Count
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("cards in your graveyard") ||
-                 oracle.Contains("creature cards in your graveyard") ||
-                 oracle.Contains("permanent cards in your graveyard")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("GraveyardCount");
-                analysis.Reasons.Add("Can win by accumulating a specified number or type of cards in the graveyard.");
-            }
-
-            // Zone Distribution
-            if (winSentences.Length > 0 &&
-                oracle.Contains("exile") &&
-                oracle.Contains("graveyard") &&
-                (oracle.Contains("hand") || oracle.Contains("battlefield")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("ZoneDistribution");
-                analysis.Reasons.Add("Can win by having specific cards distributed across multiple zones.");
-            }
-
-            // Creature Count
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("creatures you control") ||
-                 oracle.Contains("creature tokens you control")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CreatureCount");
-                analysis.Reasons.Add("Can win by controlling a specified number of creatures.");
-            }
-
-            // Creature Type Count
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("creatures with different names") ||
-                 oracle.Contains("creatures of the same type") ||
-                 oracle.Contains("creatures named") ||
-                 oracle.Contains("creatures of that type")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CreatureTypeCount");
-                analysis.Reasons.Add("Can win by controlling creatures meeting specific creature type requirements.");
-            }
-
-            // Permanent Copies
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("four or more permanents with the same name") ||
-                 oracle.Contains("creatures named") ||
-                 oracle.Contains("four creatures named")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("PermanentCopies");
-                analysis.Reasons.Add("Can win by controlling multiple permanents with the same name.");
-            }
-
-            // Artifact Count
-            if (winSentences.Length > 0 &&
-                oracle.Contains("artifacts you control"))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("ArtifactCount");
-                analysis.Reasons.Add("Can win by controlling a specified number of artifacts.");
-            }
-
-            // Token Count
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("tokens you control") ||
-                 oracle.Contains("treasures you control") ||
-                 oracle.Contains("treasure tokens")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("TokenCount");
-                analysis.Reasons.Add("Can win by controlling a specified number or type of tokens.");
-            }
-
-            // Land Type Count
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("gates") ||
-                 oracle.Contains("basic land types") ||
-                 oracle.Contains("lands you control")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("LandTypeCount");
-                analysis.Reasons.Add("Can win by controlling specific lands or land types.");
-            }
-
-            // Board State Requirements - Colors
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("all five colors") ||
-                 oracle.Contains("five colors among permanents") ||
-                 oracle.Contains("each basic land type")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("ColorRequirement");
-                analysis.Reasons.Add("Can win by meeting specific color or land type requirements.");
-            }
-
-            // Board State Requirements - Card Types
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("six or more card types") ||
-                 oracle.Contains("different card types") ||
-                 oracle.Contains("card types among permanents")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CardTypeRequirement");
-                analysis.Reasons.Add("Can win by having specific card types represented.");
-            }
-
-            // Composite Board State
-            if (winSentences.Length > 0 &&
-                ((oracle.Contains("five colors") &&
-                  oracle.Contains("card types")) ||
-                 (oracle.Contains("life total") &&
-                  oracle.Contains("card types") &&
-                  oracle.Contains("permanents"))))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CompositeBoardState");
-                analysis.Reasons.Add("Can win by satisfying multiple simultaneous board state requirements.");
-            }
-
-            // Counter Threshold
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("charge counters") ||
-                 oracle.Contains("luck counters") ||
-                 oracle.Contains("tower counters") ||
-                 oracle.Contains("growth counters") ||
-                 oracle.Contains("point counters") ||
-                 oracle.Contains("counters on it")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CounterThreshold");
-                analysis.Reasons.Add("Can win by accumulating a specified number of counters.");
-            }
-
-            // +1/+1 Counter Threshold
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("+1/+1 counters") ||
-                 oracle.Contains("plus one plus one counters")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("PlusOneCounterThreshold");
-                analysis.Reasons.Add("Can win by accumulating +1/+1 counters.");
-            }
-
-            // Creature Power
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("total power") ||
-                 oracle.Contains("power 20 or greater") ||
-                 oracle.Contains("total power of 20 or greater")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CreaturePower");
-                analysis.Reasons.Add("Can win by reaching a specified creature power threshold.");
-            }
-
-            // Combat Damage Loss
-            if (winSentences.Length > 0 &&
-                oracle.Contains("deals combat damage") &&
-                (oracle.Contains("loses the game") ||
-                 oracle.Contains("lose the game")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CombatDamageLoss");
-                analysis.Reasons.Add("Can eliminate an opponent through combat damage.");
-            }
-
-            // Conditional Combat Damage
-            if (winSentences.Length > 0 &&
-                oracle.Contains("combat damage") &&
-                (oracle.Contains("if ") ||
-                 oracle.Contains("unless ") ||
-                 oracle.Contains("as long as")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CombatDamageConditional");
-                analysis.Reasons.Add("Can win through combat damage when additional requirements are met.");
-            }
-
-            // Combat Life Threshold
-            if (winSentences.Length > 0 &&
-                oracle.Contains("combat damage") &&
-                oracle.Contains("life total"))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("CombatLifeThreshold");
-                analysis.Reasons.Add("Can win through combat damage while meeting life total requirements.");
-            }
-
-            // Repeated Combat Threshold
-            if (winSentences.Length > 0 &&
-                oracle.Contains("combat damage") &&
-                (oracle.Contains("hit counter") ||
-                 oracle.Contains("third time") ||
-                 oracle.Contains("three or more") ||
-                 oracle.Contains("exiled cards")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("RepeatedCombatThreshold");
-                analysis.Reasons.Add("Can eliminate opponents through repeated combat damage or accumulated combat requirements.");
-            }
-
-            // Random Event Threshold
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("coin flip") ||
-                 oracle.Contains("roll a six-sided die") ||
-                 oracle.Contains("roll a d20") ||
-                 oracle.Contains("luck counters")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("RandomEventThreshold");
-                analysis.Reasons.Add("Can win by achieving a specified random event outcome.");
-            }
-
-            // Spell Recurrence
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("cast this spell") ||
-                 oracle.Contains("cast it again") ||
-                 oracle.Contains("second time") ||
-                 oracle.Contains("cast this spell from your hand")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("SpellRecurrence");
-                analysis.Reasons.Add("Can win by casting or resolving a spell multiple times.");
-            }
-
-            // Spell Count
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("cast ") ||
-                 oracle.Contains("spells you've cast") ||
-                 oracle.Contains("spells you cast")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("SpellCount");
-                analysis.Reasons.Add("Can win by casting a specified number of spells.");
-            }
-
-            // Ability Activation
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("activate this ability") ||
-                 oracle.Contains("activate an ability") ||
-                 oracle.Contains("activate only as a sorcery")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("AbilityActivation");
-                analysis.Reasons.Add("Can win by activating an ability and meeting its requirements.");
-            }
-
-            // Mana Threshold
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("mana pool") ||
-                 oracle.Contains("mana of any color") ||
-                 oracle.Contains("mana value")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("ManaThreshold");
-                analysis.Reasons.Add("Can win by meeting a specified mana-related requirement.");
-            }
-
-            // Opponent Elimination
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("each opponent loses the game") ||
-                 oracle.Contains("target opponent loses the game") ||
-                 oracle.Contains("that player loses the game")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("OpponentElimination");
-                analysis.Reasons.Add("Can cause one or more opponents to lose the game.");
-            }
-
-            // Poison Threshold
-            if (winSentences.Length > 0 &&
-                (oracle.Contains("poison counters") ||
-                 oracle.Contains("ten or more poison counters")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("PoisonThreshold");
-                analysis.Reasons.Add("Can win by giving an opponent a specified number of poison counters.");
-            }
-
-            // Direct Life Loss
-            if (winSentences.Length > 0 &&
-                oracle.Contains("loses life") &&
-                (oracle.Contains("loses the game") ||
-                 oracle.Contains("lose the game")))
-            {
-                analysis.IsWinCondition = true;
-                analysis.IsConditionalWinCondition = true;
-
-                analysis.WinConditionTypes.Add("LifeLoss");
-                analysis.Reasons.Add("Can eliminate an opponent through life loss.");
-            }
-
-            // Forced Draw
+            if (winText.Contains("library"))
+                AddWinType(analysis, "LibrarySize");
+
+            if (winText.Contains("would draw a card") ||
+                winText.Contains("draw a card") && winText.Contains("library"))
+                AddWinType(analysis, "EmptyLibraryDraw");
+
+            if (winText.Contains("50 or more life") ||
+                winText.Contains("40 or more life") ||
+                winText.Contains("life total is") && winText.Contains("or greater"))
+                AddWinType(analysis, "LifeTotalHigh");
+
+            if (winText.Contains("exactly 1 life") ||
+                winText.Contains("exactly") && winText.Contains("life total"))
+                AddWinType(analysis, "LifeTotalExact");
+
+            if (winText.Contains("highest life total") ||
+                winText.Contains("greater than each opponent") ||
+                winText.Contains("more life than each opponent"))
+                AddWinType(analysis, "LifeTotalComparison");
+
+            if (winText.Contains("cards in your hand") ||
+                winText.Contains("card in your hand"))
+                AddWinType(analysis, "HandSize");
+
+            if (winText.Contains("cards in your graveyard") ||
+                winText.Contains("creature cards in your graveyard") ||
+                winText.Contains("permanent cards in your graveyard"))
+                AddWinType(analysis, "GraveyardCount");
+
+            if (winText.Contains("exile") &&
+                winText.Contains("graveyard") &&
+                (winText.Contains("hand") || winText.Contains("battlefield")))
+                AddWinType(analysis, "ZoneDistribution");
+
+            if (winText.Contains("creatures you control") ||
+                winText.Contains("creature tokens you control"))
+                AddWinType(analysis, "CreatureCount");
+
+            if (winText.Contains("creatures with different names") ||
+                winText.Contains("creatures of the same type") ||
+                winText.Contains("creatures named") ||
+                winText.Contains("creatures of that type"))
+                AddWinType(analysis, "CreatureTypeCount");
+
+            if (winText.Contains("four or more permanents with the same name") ||
+                winText.Contains("four creatures named"))
+                AddWinType(analysis, "PermanentCopies");
+
+            if (winText.Contains("artifacts you control"))
+                AddWinType(analysis, "ArtifactCount");
+
+            if (winText.Contains("tokens you control") ||
+                winText.Contains("treasures you control") ||
+                winText.Contains("treasure tokens"))
+                AddWinType(analysis, "TokenCount");
+
+            if (winText.Contains("gates") ||
+                winText.Contains("basic land types") ||
+                winText.Contains("lands you control"))
+                AddWinType(analysis, "LandTypeCount");
+
+            if (winText.Contains("all five colors") ||
+                winText.Contains("five colors among permanents") ||
+                winText.Contains("each basic land type"))
+                AddWinType(analysis, "ColorRequirement");
+
+            if (winText.Contains("six or more card types") ||
+                winText.Contains("different card types") ||
+                winText.Contains("card types among permanents"))
+                AddWinType(analysis, "CardTypeRequirement");
+
+            if (winText.Contains("charge counters") ||
+                winText.Contains("luck counters") ||
+                winText.Contains("tower counters") ||
+                winText.Contains("growth counters") ||
+                winText.Contains("point counters") ||
+                winText.Contains("counters on it"))
+                AddWinType(analysis, "CounterThreshold");
+
+            if (winText.Contains("+1/+1 counters") ||
+                winText.Contains("plus one plus one counters"))
+                AddWinType(analysis, "PlusOneCounterThreshold");
+
+            if (winText.Contains("total power") ||
+                winText.Contains("power 20 or greater"))
+                AddWinType(analysis, "CreaturePower");
+
+            if (winText.Contains("deals combat damage"))
+                AddWinType(analysis, "CombatDamageLoss");
+
+            if (winText.Contains("combat damage") &&
+                (winText.Contains("if ") || winText.Contains("unless ")))
+                AddWinType(analysis, "CombatDamageConditional");
+
+            if (winText.Contains("poison counters"))
+                AddWinType(analysis, "PoisonThreshold");
+
+            if (winText.Contains("coin flip") ||
+                winText.Contains("roll a six-sided die") ||
+                winText.Contains("roll a d20"))
+                AddWinType(analysis, "RandomEventThreshold");
+
+            if (winText.Contains("spells you've cast") ||
+                winText.Contains("spells you cast"))
+                AddWinType(analysis, "SpellCount");
+
+            if (winText.Contains("activate this ability") ||
+                winText.Contains("activate an ability"))
+                AddWinType(analysis, "AbilityActivation");
+
+            if (winText.Contains("mana pool") ||
+                winText.Contains("mana of any color"))
+                AddWinType(analysis, "ManaThreshold");
+
             if (oracle.Contains("the game is a draw"))
             {
-                analysis.WinConditionTypes.Add("ForcedDraw");
+                if (!analysis.WinConditionTypes.Contains("ForcedDraw"))
+                    analysis.WinConditionTypes.Add("ForcedDraw");
+
                 analysis.Reasons.Add("Can cause the game to end in a draw.");
             }
 
-            // Loss Prevention
             if (oracle.Contains("you can't lose the game") ||
                 oracle.Contains("you cannot lose the game"))
             {
-                analysis.WinConditionTypes.Add("LossPrevention");
+                if (!analysis.WinConditionTypes.Contains("LossPrevention"))
+                    analysis.WinConditionTypes.Add("LossPrevention");
+
                 analysis.Reasons.Add("Prevents you from losing the game.");
             }
 
-            // Win Prevention
             if (oracle.Contains("you can't win the game") ||
                 oracle.Contains("you cannot win the game"))
             {
-                analysis.WinConditionTypes.Add("WinPrevention");
+                if (!analysis.WinConditionTypes.Contains("WinPrevention"))
+                    analysis.WinConditionTypes.Add("WinPrevention");
+
                 analysis.Reasons.Add("Prevents you from winning the game.");
             }
+        }
 
-            // Keywords and mechanics
-            foreach (string keyword in card.Keywords)
+
+        private void DetectComboPotential(CardAnalysis analysis, string oracle, string type)
+        {
+            bool comboPotential =
+                oracle.Contains("untap") ||
+                oracle.Contains("copy target") ||
+                oracle.Contains("copy that spell") ||
+                oracle.Contains("cast without paying") ||
+                oracle.Contains("cast that card without paying") ||
+                oracle.Contains("add one mana of any color") ||
+                oracle.Contains("whenever you cast") ||
+                oracle.Contains("whenever a creature dies") ||
+                oracle.Contains("whenever a creature enters") ||
+                oracle.Contains("whenever a permanent enters") ||
+                oracle.Contains("sacrifice a creature") ||
+                oracle.Contains("sacrifice another creature") ||
+                oracle.Contains("sacrifice a permanent") ||
+                oracle.Contains("extra turn");
+
+            if (!comboPotential)
+                return;
+
+            analysis.IsComboPiece = true;
+            analysis.Reasons.Add("Has an effect that may contribute to a combo.");
+        }
+
+        private void AddRole(CardAnalysis analysis, string role, string? reason = null)
+        {
+            if (!analysis.Roles.Contains(role))
+                analysis.Roles.Add(role);
+
+            if (!string.IsNullOrWhiteSpace(reason) &&
+                !analysis.Reasons.Contains(reason))
             {
-                if (keyword.Equals("Cascade", StringComparison.OrdinalIgnoreCase))
-                {
-                    analysis.Mechanics.Add("Cascade");
-                }
-
-                if (keyword.Equals("Storm", StringComparison.OrdinalIgnoreCase))
-                {
-                    analysis.Mechanics.Add("Storm");
-                }
-
-                if (keyword.Equals("Discover", StringComparison.OrdinalIgnoreCase))
-                {
-                    analysis.Mechanics.Add("Discover");
-                }
+                analysis.Reasons.Add(reason);
             }
+        }
 
-            // Creature identification
-            if (type.Contains("creature"))
+        private void AddMechanic(CardAnalysis analysis, string mechanic)
+        {
+            if (!analysis.Mechanics.Contains(mechanic, StringComparer.OrdinalIgnoreCase))
+                analysis.Mechanics.Add(mechanic);
+        }
+
+        private void AddWinType(CardAnalysis analysis, string winType)
+        {
+            analysis.IsWinCondition = true;
+            analysis.IsConditionalWinCondition = true;
+
+            if (!analysis.WinConditionTypes.Contains(winType))
+                analysis.WinConditionTypes.Add(winType);
+
+            string reason = $"Can win or influence the outcome through {FormatWinType(winType)}.";
+
+            if (!analysis.Reasons.Contains(reason))
+                analysis.Reasons.Add(reason);
+        }
+
+        private string FormatWinType(string winType)
+        {
+            return winType switch
             {
-                analysis.Roles.Add("Creature");
-            }
-
-            // Land identification
-            if (type.Contains("land"))
-            {
-                analysis.Roles.Add("Land");
-            }
-
-            return analysis;
+                "EmptyLibraryDraw" => "an empty-library draw replacement",
+                "LifeTotalHigh" => "a high life total requirement",
+                "LifeTotalExact" => "an exact life total requirement",
+                "LifeTotalComparison" => "a life total comparison",
+                "HandSize" => "a hand size requirement",
+                "LibrarySize" => "a library size requirement",
+                "GraveyardCount" => "a graveyard size requirement",
+                "ZoneDistribution" => "a specific distribution of cards across zones",
+                "CreatureCount" => "a creature count requirement",
+                "CreatureTypeCount" => "a creature type requirement",
+                "PermanentCopies" => "a permanent name requirement",
+                "ArtifactCount" => "an artifact count requirement",
+                "TokenCount" => "a token count requirement",
+                "LandTypeCount" => "a land or land type requirement",
+                "ColorRequirement" => "a color requirement",
+                "CardTypeRequirement" => "a card type requirement",
+                "CounterThreshold" => "a counter threshold",
+                "PlusOneCounterThreshold" => "a +1/+1 counter threshold",
+                "CreaturePower" => "a creature power threshold",
+                "CombatDamageLoss" => "combat damage",
+                "CombatDamageConditional" => "conditional combat damage",
+                "CombatLifeThreshold" => "combat damage and life total requirements",
+                "RepeatedCombatThreshold" => "repeated combat requirements",
+                "PoisonThreshold" => "a poison counter threshold",
+                "SpellRecurrence" => "casting or resolving a spell multiple times",
+                "SpellCount" => "a spell count requirement",
+                "AbilityActivation" => "an activated ability requirement",
+                "ManaThreshold" => "a mana requirement",
+                "RandomEventThreshold" => "a random event requirement",
+                "LifeLoss" => "life loss",
+                _ => winType
+            };
         }
 
         public List<CardAnalysis> AnalyzeDeck(List<Card> cards)
@@ -613,13 +651,11 @@ namespace FoxMield.Components.Services
 
             foreach (Card card in cards)
             {
-                CardAnalysis analysis = AnalyzeCard(card);
-                analyses.Add(analysis);
+                analyses.Add(AnalyzeCard(card));
             }
 
             return analyses;
         }
-
 
         public DeckAnalysis CreateDeckAnalysis(
             Guid deckId,
@@ -629,14 +665,13 @@ namespace FoxMield.Components.Services
         {
             List<CardAnalysis> analyses = AnalyzeDeck(cards);
 
-            FoxMield.Components.Models.DeckAnalysis result =
-                new FoxMield.Components.Models.DeckAnalysis
-                {
-                    DeckId = deckId,
-                    DeckName = deckName,
-                    Cards = analyses,
-                    TotalCardCopiesAnalyzed = deckEntries.Sum(entry => entry.Quantity)
-                };
+            DeckAnalysis result = new()
+            {
+                DeckId = deckId,
+                DeckName = deckName,
+                Cards = analyses,
+                TotalCardCopiesAnalyzed = deckEntries.Sum(entry => entry.Quantity)
+            };
 
             Dictionary<string, int> quantities = deckEntries
                 .GroupBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
@@ -655,9 +690,7 @@ namespace FoxMield.Components.Services
                 foreach (string role in card.Roles)
                 {
                     if (!result.RoleCounts.ContainsKey(role))
-                    {
                         result.RoleCounts[role] = 0;
-                    }
 
                     result.RoleCounts[role] += quantity;
                 }
@@ -665,9 +698,7 @@ namespace FoxMield.Components.Services
                 foreach (string mechanic in card.Mechanics)
                 {
                     if (!result.MechanicCounts.ContainsKey(mechanic))
-                    {
                         result.MechanicCounts[mechanic] = 0;
-                    }
 
                     result.MechanicCounts[mechanic] += quantity;
                 }
@@ -677,4 +708,3 @@ namespace FoxMield.Components.Services
         }
     }
 }
-    
