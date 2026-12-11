@@ -1038,3 +1038,21 @@
     background-color: #fee2e2;
     border: 1px solid #fca5a5;
 }
+
+.deck-edit-action,
+.deck-export-action,
+.delete-deck-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 47px;
+    padding: 12px 20px;
+    margin-top: 18px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 21px;
+    border-radius: 8px;
+    vertical-align: middle;
+}
