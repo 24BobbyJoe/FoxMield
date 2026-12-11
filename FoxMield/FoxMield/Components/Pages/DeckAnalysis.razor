@@ -10,74 +10,874 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ScryfallService ScryfallService
 @inject CardAnalysisService CardAnalysisService
+@inject WinSpeedSimulator WinSpeedSimulator
+@inject CommanderSpellbookService SpellbookService
 @inject NavigationManager Navigation
 
-<PageTitle>Deck Analysis</PageTitle>
+<PageTitle>Deck Analysis | FoxMield</PageTitle>
 
-<h1>Deck Analysis</h1>
+<div class="analysis-page">
 
-@if (isLoading)
-{
-    <div class="loading-container">
-        <div class="loading-spinner"></div>
-        <p>Loading and analyzing your deck...</p>
-    </div>
-}
-else if (decks.Count == 0)
-{
-    <p>You haven't imported any decks yet.</p>
-    <a href="/ImportDeck" class="btn btn-primary">Import a Deck</a>
-}
-else
-{
-    <div class="mb-3">
-        <label for="deckSelect">Select a deck:</label>
-
-        <select id="deckSelect"
-                class="form-select"
-                @bind="selectedDeckId"
-                @bind:after="AnalyzeSelectedDeck">
-            <option value="">Choose a deck</option>
-
-            @foreach (Deck deck in decks)
-            {
-                <option value="@deck.Id">@deck.Name</option>
-            }
-        </select>
+    <div class="analysis-header">
+        <div>
+            <span class="analysis-eyebrow">FOXMIELD / COMMANDER TOOLS</span>
+            <h1>Deck Analysis</h1>
+            <p>Analyze your deck's speed, bracket requirements, and overall composition.</p>
+        </div>
     </div>
 
-    @if (analysis != null)
+    @if (isLoading)
     {
-        <h2>@analysis.DeckName</h2>
+        <div class="analysis-loading">
+            <div class="analysis-spinner"></div>
+            <p>Loading your decks...</p>
+        </div>
+    }
+    else if (decks.Count == 0)
+    {
+        <div class="analysis-empty">
+            <h2>No Decks Found</h2>
+            <p>Import or create a deck to begin analyzing your cards.</p>
 
-        <p>Unique cards analyzed: @analysis.TotalCardsAnalyzed</p>
+            <a href="/deck-import" class="analysis-primary-button">
+                Import a Deck
+            </a>
+        </div>
+    }
+    else
+    {
+        <section class="analysis-selector">
+            <div>
+                <label for="deckSelect">Select a Deck</label>
+                <span>Choose which Commander deck you want to analyze.</span>
+            </div>
 
-        <p>Total card copies: @analysis.TotalCardCopiesAnalyzed</p>
+            <select id="deckSelect"
+                    class="analysis-select"
+                    @bind="selectedDeckId"
+                    @bind:after="AnalyzeSelectedDeck">
 
-        <h3>Card Roles</h3>
+                <option value="">Choose a deck</option>
 
-        @foreach (var role in analysis.RoleCounts)
+                @foreach (Deck deck in decks)
+                {
+                    <option value="@deck.Id">
+                        @deck.Name
+                    </option>
+                }
+            </select>
+        </section>
+
+        @if (isAnalyzing)
         {
-            <p>@role.Key: @role.Value</p>
+            <div class="analysis-loading">
+                <div class="analysis-spinner"></div>
+                <p>Analyzing your deck and simulating 1,000 games...</p>
+                <span>This may take a little while.</span>
+            </div>
         }
-
-        <h3>Mechanics</h3>
-
-        @foreach (var mechanic in analysis.MechanicCounts)
+        else if (analysis != null && selectedDeck != null && winSpeed != null)
         {
-            <p>@mechanic.Key: @mechanic.Value</p>
+            <div class="analysis-results">
+
+                <div class="analysis-deck-heading">
+                    <div>
+                        <span class="analysis-eyebrow">CURRENT DECK</span>
+                        <h2>@analysis.DeckName</h2>
+                    </div>
+
+                    <div class="analysis-deck-count">
+                        <strong>@selectedDeck.TotalCards</strong>
+                        <span>/ 100 cards</span>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="analysis-error">
+                        @errorMessage
+                    </div>
+                }
+
+                <section class="analysis-section">
+
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="analysis-eyebrow">01 / PERFORMANCE</span>
+                            <h2>Win Speed</h2>
+                            <p>How quickly your deck can win across simulated games.</p>
+                        </div>
+
+                        <span class="analysis-simulation-label">
+                            1,000 GAMES · 20 TURNS
+                        </span>
+                    </div>
+
+                    <div class="analysis-winrate-card">
+                        <div class="analysis-winrate-main">
+                            <span>Simulated Win Rate</span>
+                            <strong>@GetWinRate().ToString("F2")%</strong>
+                            <p>
+                                @winSpeed.GamesWon wins out of
+                                @winSpeed.GamesSimulated games
+                            </p>
+                        </div>
+
+                        <div class="analysis-winrate-progress">
+                            <div class="analysis-progress-track">
+                                <div class="analysis-progress-fill"
+                                     style="width: @GetWinRate().ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%">
+                                </div>
+                            </div>
+                            <span>@(winSpeed.GamesSimulated - winSpeed.GamesWon) games without a win</span>
+                        </div>
+                    </div>
+
+                    <div class="analysis-stat-grid">
+
+                        <div class="analysis-stat">
+                            <span>Earliest Win</span>
+                            <strong>
+                                @(winSpeed.GamesWon == 0
+                                    ? "N/A"
+                                    : winSpeed.EarliestWinTurn?.ToString() ?? "N/A")
+                            </strong>
+                            <small>Turns</small>
+                        </div>
+
+                        <div class="analysis-stat">
+                            <span>Average Win</span>
+                            <strong>
+                                @(winSpeed.AverageWinTurn?.ToString("F2") ?? "N/A")
+                            </strong>
+                            <small>Turns</small>
+                        </div>
+
+                        <div class="analysis-stat">
+                            <span>Median Win</span>
+                            <strong>
+                                @(winSpeed.MedianWinTurn?.ToString("F2") ?? "N/A")
+                            </strong>
+                            <small>Turns</small>
+                        </div>
+
+                        <div class="analysis-stat">
+                            <span>Games Simulated</span>
+                            <strong>@winSpeed.GamesSimulated</strong>
+                            <small>Completed simulations</small>
+                        </div>
+
+                    </div>
+
+                    <div class="analysis-subsection">
+                        <div class="analysis-subsection-heading">
+                            <h3>Wins by Turn</h3>
+                            <span>Number of games won on each turn</span>
+                        </div>
+
+                        <div class="analysis-turn-chart">
+                            @foreach (var turn in winSpeed.WinsByTurn.OrderBy(t => t.Key))
+                            {
+                                int maxWins = Math.Max(1, winSpeed.WinsByTurn.Values.Max());
+
+                                <div class="analysis-turn-column">
+                                    <div class="analysis-turn-value">
+                                        @turn.Value
+                                    </div>
+
+                                    <div class="analysis-turn-bar-area">
+                                        <div class="analysis-turn-bar"
+                                             style="height: @((double)turn.Value / maxWins * 100).ToString(" F2", System.Globalization.CultureInfo.InvariantCulture)%">
+                                        </div>
+                                    </div>
+
+                                    <span>@turn.Key</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="analysis-turn-legend">
+                            <span>Turn 1</span>
+                            <span>Turn 20</span>
+                        </div>
+                    </div>
+
+                    <details class="analysis-expand">
+                        <summary>
+                            <span>View detailed simulation results</span>
+                            <span class="analysis-expand-icon">+</span>
+                        </summary>
+
+                        <div class="analysis-expand-content">
+
+                            <h3>Wins by Turn</h3>
+
+                            <div class="analysis-table-wrapper">
+                                <table class="analysis-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Turn</th>
+                                            <th>Wins</th>
+                                            <th>Cumulative Wins</th>
+                                            <th>Win Probability</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @{
+                                            int cumulativeWins = 0;
+                                        }
+
+                                        @foreach (var turn in winSpeed.WinsByTurn.OrderBy(t => t.Key))
+                                        {
+                                            cumulativeWins += turn.Value;
+
+                                            double probability =
+                                                winSpeed.GamesSimulated > 0
+                                                    ? (double)cumulativeWins / winSpeed.GamesSimulated * 100
+                                                    : 0;
+
+                                            <tr>
+                                                <td>@turn.Key</td>
+                                                <td>@turn.Value</td>
+                                                <td>@cumulativeWins</td>
+                                                <td>@probability.ToString("F2")%</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <h3>Mana Statistics</h3>
+
+                            <div class="analysis-table-wrapper">
+                                <table class="analysis-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Turn</th>
+                                            <th>Average Lands</th>
+                                            <th>Estimated Available Mana</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @foreach (var turn in winSpeed.AverageManaByTurn.OrderBy(t => t.Key))
+                                        {
+                                            <tr>
+                                                <td>@turn.Key</td>
+                                                @{
+                                                    double averageLands =
+                                                        winSpeed.AverageLandsByTurn.TryGetValue(
+                                                            turn.Key,
+                                                            out double lands)
+                                                            ? lands
+                                                            : 0;
+                                                }
+                                                <td>@averageLands.ToString("F2")</td>
+                                                <td>@turn.Value.ToString("F2")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                        </div>
+                    </details>
+
+                </section>
+
+                <section class="analysis-section">
+
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="analysis-eyebrow">02 / CLASSIFICATION</span>
+                            <h2>Commander Bracket</h2>
+                            <p>Bracket requirements based on Wizards' Commander Brackets system.</p>
+                        </div>
+                    </div>
+
+                    <div class="analysis-bracket-card">
+
+                        <div class="analysis-bracket-top">
+                            <div>
+                                <span class="analysis-eyebrow">ESTIMATED BRACKET</span>
+                                <h3>Bracket @estimatedBracket</h3>
+                                <span class="analysis-bracket-name">@GetBracketName()</span>
+                            </div>
+
+                            <div class="analysis-bracket-number">
+                                @estimatedBracket
+                            </div>
+                        </div>
+
+                        <p class="analysis-bracket-description">
+                            @bracketDescription
+                        </p>
+
+                        <div class="analysis-bracket-reasons">
+                            <h4>Why this bracket?</h4>
+
+                            @foreach (string reason in bracketReasons)
+                            {
+                                <div class="analysis-bracket-reason">
+                                    <span class="analysis-reason-marker">✓</span>
+                                    <span>@reason</span>
+                                </div>
+                            }
+                        </div>
+
+                    </div>
+
+                    <div class="analysis-subsection">
+                        <div class="analysis-subsection-heading">
+                            <h3>Bracket Requirements</h3>
+                            <span>The official expectations for each bracket</span>
+                        </div>
+
+                        <div class="analysis-requirements">
+
+                            <div class="analysis-requirement">
+                                <div class="analysis-requirement-heading">
+                                    <strong>Game Changers</strong>
+                                    <span>@gameChangerCards.Count detected</span>
+                                </div>
+
+                                <p>
+                                    Brackets 1 and 2 allow none.
+                                    Bracket 3 allows up to three.
+                                    Brackets 4 and 5 have no limit.
+                                </p>
+
+                                @if (gameChangerCards.Count > 0)
+                                {
+                                    <div class="analysis-detected-cards">
+                                        @foreach (string card in gameChangerCards)
+                                        {
+                                            <span>@card</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="analysis-status analysis-status-good">
+                                        No Game Changers detected
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="analysis-requirement">
+                                <div class="analysis-requirement-heading">
+                                    <strong>Two-Card Combos</strong>
+                                    <span>@twoCardComboCount detected</span>
+                                </div>
+
+                                <p>
+                                    Brackets 1 and 2 avoid intentional two-card infinite combos.
+                                    Bracket 3 avoids early two-card combos, especially before turn six.
+                                    Brackets 4 and 5 allow them.
+                                </p>
+
+                                @if (twoCardComboCount > 0)
+                                {
+                                    <span class="analysis-status analysis-status-review">
+                                        Review combo speed and whether each combo is infinite
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="analysis-status analysis-status-good">
+                                        No two-card combos detected
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="analysis-requirement">
+                                <div class="analysis-requirement-heading">
+                                    <strong>Mass Land Denial</strong>
+                                    <span>@(massLandDenialCards.Count > 0 ? $"{massLandDenialCards.Count} detected" : "None detected")</span>
+                                </div>
+
+                                <p>
+                                    Not expected in Brackets 1, 2, or 3.
+                                    Allowed in Brackets 4 and 5.
+                                </p>
+
+                                @if (massLandDenialCards.Count > 0)
+                                {
+                                    <div class="analysis-detected-cards">
+                                        @foreach (string card in massLandDenialCards)
+                                        {
+                                            <span>@card</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="analysis-status analysis-status-good">
+                                        No mass land denial detected
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="analysis-requirement">
+                                <div class="analysis-requirement-heading">
+                                    <strong>Extra Turns</strong>
+                                    <span>@(extraTurnCards.Count > 0 ? $"{extraTurnCards.Count} detected" : "None detected")</span>
+                                </div>
+
+                                <p>
+                                    Bracket 1 avoids extra-turn cards.
+                                    Brackets 2 and 3 should not chain extra turns.
+                                    Brackets 4 and 5 allow them.
+                                </p>
+
+                                @if (extraTurnCards.Count > 0)
+                                {
+                                    <div class="analysis-detected-cards">
+                                        @foreach (string card in extraTurnCards)
+                                        {
+                                            <span>@card</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="analysis-status analysis-status-good">
+                                        No extra-turn cards detected
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="analysis-requirement">
+                                <div class="analysis-requirement-heading">
+                                    <strong>Average Simulated Winning Turn</strong>
+                                    <span>
+                                        @(winSpeed.AverageWinTurn?.ToString("F2") ?? "N/A") turns
+                                    </span>
+                                </div>
+
+                                <p>
+                                    Bracket 1: 9+ turns.
+                                    Bracket 2: 8+ turns.
+                                    Bracket 3: 6+ turns.
+                                    Bracket 4: 4+ turns.
+                                    Bracket 5: games can end on any turn.
+                                </p>
+
+                                <span class="analysis-status analysis-status-review">
+                                    Simulation win turn is a proxy, not a measurement of the full pod's game length
+                                </span>
+                            </div>
+
+                            <div class="analysis-requirement">
+                                <div class="analysis-requirement-heading">
+                                    <strong>Competitive Intent</strong>
+                                    <span>Manual assessment</span>
+                                </div>
+
+                                <p>
+                                    Bracket 5 is for decks deliberately designed
+                                    to compete in the cEDH metagame. This cannot
+                                    be determined from card counts alone.
+                                </p>
+
+                                <span class="analysis-status analysis-status-review">
+                                    Requires manual confirmation
+                                </span>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <p class="analysis-footnote">
+                        Bracket estimates are based on detectable deck contents and
+                        simulated win speed. Card-text detection cannot identify
+                        every interaction or determine player intent. Use this as
+                        a starting point for a Rule 0 conversation.
+                    </p>
+
+                </section>
+
+                <section class="analysis-section">
+
+                    <details class="analysis-expand analysis-extra">
+
+                        <summary>
+                            <div>
+                                <span class="analysis-eyebrow">03 / DECK DETAILS</span>
+                                <h2>Additional Analysis</h2>
+                                <p>Card roles, mechanics, win conditions, and combos.</p>
+                            </div>
+
+                            <span class="analysis-expand-icon">+</span>
+                        </summary>
+
+                        <div class="analysis-expand-content">
+
+                            <div class="analysis-stat-grid analysis-extra-stats">
+
+                                <div class="analysis-stat">
+                                    <span>Unique Cards</span>
+                                    <strong>@analysis.TotalCardsAnalyzed</strong>
+                                </div>
+
+                                <div class="analysis-stat">
+                                    <span>Card Copies</span>
+                                    <strong>@analysis.TotalCardCopiesAnalyzed</strong>
+                                </div>
+
+                                <div class="analysis-stat">
+                                    <span>Complete Combos</span>
+                                    <strong>@spellbookResults.Included.Count</strong>
+                                </div>
+
+                                <div class="analysis-stat">
+                                    <span>Win Conditions</span>
+                                    <strong>@analysis.Cards.Count(card => card.IsWinCondition)</strong>
+                                </div>
+
+                            </div>
+
+                            <div class="analysis-results-grid">
+
+                                <div class="analysis-panel">
+                                    <h3>Card Roles</h3>
+                                    <p class="analysis-description">
+                                        The different purposes cards serve within your deck.
+                                    </p>
+
+                                    @if (analysis.RoleCounts.Count == 0)
+                                    {
+                                        <p class="analysis-description">No card roles identified.</p>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var role in analysis.RoleCounts
+                                            .OrderByDescending(r => r.Value)
+                                            .ThenBy(r => r.Key))
+                                        {
+                                            <div class="analysis-result-row">
+                                                <div class="analysis-result-label">
+                                                    <span>@role.Key</span>
+                                                    <strong>@role.Value</strong>
+                                                </div>
+
+                                                <progress class="analysis-progress"
+                                                          value="@role.Value"
+                                                          max="@Math.Max(1, analysis.RoleCounts.Values.Max())">
+                                                </progress>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+
+                                <div class="analysis-panel">
+                                    <h3>Mechanics</h3>
+                                    <p class="analysis-description">
+                                        Keywords and mechanics identified within your deck.
+                                    </p>
+
+                                    @if (analysis.MechanicCounts.Count == 0)
+                                    {
+                                        <p class="analysis-description">No mechanics identified.</p>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var mechanic in analysis.MechanicCounts
+                                            .OrderByDescending(m => m.Value)
+                                            .ThenBy(m => m.Key))
+                                        {
+                                            <div class="analysis-result-row">
+                                                <div class="analysis-result-label">
+                                                    <span>@mechanic.Key</span>
+                                                    <strong>@mechanic.Value</strong>
+                                                </div>
+
+                                                <progress class="analysis-progress"
+                                                          value="@mechanic.Value"
+                                                          max="@Math.Max(1, analysis.MechanicCounts.Values.Max())">
+                                                </progress>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+
+                            </div>
+
+                            <div class="analysis-panel">
+                                <h3>Win Conditions</h3>
+
+                                @if (!analysis.Cards.Any(card => card.IsWinCondition))
+                                {
+                                    <p class="analysis-description">
+                                        No individual card win conditions were identified.
+                                    </p>
+                                }
+                                else
+                                {
+                                    @foreach (CardAnalysis card in analysis.Cards
+                                        .Where(card => card.IsWinCondition))
+                                    {
+                                        <details class="analysis-combo">
+                                            <summary>@card.CardName</summary>
+
+                                            <div class="analysis-combo-content">
+                                                <p>
+                                                    <strong>Type:</strong>
+                                                    @(card.IsDirectWinCondition
+                                                        ? "Direct Win Condition"
+                                                        : "Conditional Win Condition")
+                                                </p>
+
+                                                @if (card.WinConditionTypes.Count > 0)
+                                                {
+                                                    <p>
+                                                        <strong>Categories:</strong>
+                                                        @string.Join(", ", card.WinConditionTypes)
+                                                    </p>
+                                                }
+
+                                                @if (card.Reasons.Count > 0)
+                                                {
+                                                    <ul>
+                                                        @foreach (string reason in card.Reasons)
+                                                        {
+                                                            <li>@reason</li>
+                                                        }
+                                                    </ul>
+                                                }
+                                            </div>
+                                        </details>
+                                    }
+                                }
+                            </div>
+
+                            <div class="analysis-panel">
+                                <h3>Game Changers</h3>
+
+                                @if (gameChangerCards.Count == 0)
+                                {
+                                    <p class="analysis-description">
+                                        No cards from the current Game Changers list were detected.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <div class="analysis-detected-cards">
+                                        @foreach (string card in gameChangerCards)
+                                        {
+                                            <span>@card</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="analysis-panel">
+                                <h3>Commander Spellbook Combos</h3>
+
+                                <p class="analysis-description">
+                                    Only complete combos using cards already in this deck are shown.
+                                </p>
+
+                                @if (!string.IsNullOrWhiteSpace(spellbookError))
+                                {
+                                    <p class="analysis-error">
+                                        Could not retrieve combo information: @spellbookError
+                                    </p>
+                                }
+                                else if (spellbookResults.Included.Count == 0)
+                                {
+                                    <p class="analysis-description">
+                                        No complete combos were identified in this deck.
+                                    </p>
+                                }
+                                else
+                                {
+                                    @foreach (SpellbookCombo combo in spellbookResults.Included)
+                                    {
+                                        <details class="analysis-combo">
+                                            <summary>
+                                                @string.Join(
+                                                    " + ",
+                                                    combo.Uses.Select(use =>
+                                                        use.Quantity > 1
+                                                            ? $"{use.Quantity}x {use.Card.Name}"
+                                                            : use.Card.Name))
+                                            </summary>
+
+                                            <div class="analysis-combo-content">
+
+                                                <p>
+                                                    <strong>Mana Needed:</strong>
+                                                    @combo.ManaNeeded
+                                                </p>
+
+                                                @if (!string.IsNullOrWhiteSpace(combo.Description))
+                                                {
+                                                    <p>@combo.Description</p>
+                                                }
+
+                                                @if (!string.IsNullOrWhiteSpace(combo.EasyPrerequisites))
+                                                {
+                                                    <p>
+                                                        <strong>Prerequisites:</strong>
+                                                        @combo.EasyPrerequisites
+                                                    </p>
+                                                }
+
+                                                @if (!string.IsNullOrWhiteSpace(combo.NotablePrerequisites))
+                                                {
+                                                    <p>
+                                                        <strong>Additional Requirements:</strong>
+                                                        @combo.NotablePrerequisites
+                                                    </p>
+                                                }
+
+                                                @if (combo.Produces.Count > 0)
+                                                {
+                                                    <p>
+                                                        <strong>Outcomes:</strong>
+                                                        @string.Join(
+                                                            ", ",
+                                                            combo.Produces.Select(outcome =>
+                                                                outcome.Quantity > 1
+                                                                    ? $"{outcome.Quantity}x {outcome.Feature.Name}"
+                                                                    : outcome.Feature.Name))
+                                                    </p>
+                                                }
+
+                                            </div>
+                                        </details>
+                                    }
+                                }
+                            </div>
+
+                        </div>
+                    </details>
+
+                </section>
+
+            </div>
+        }
+        else if (string.IsNullOrEmpty(selectedDeckId))
+        {
+            <div class="analysis-empty">
+                <h2>Ready to Analyze</h2>
+                <p>Select one of your decks above to get started.</p>
+            </div>
         }
     }
-}
+
+</div>
 
 @code {
+    private const int SimulationCount = 1000;
+    private const int SimulationTurnLimit = 20;
+
+    private static readonly HashSet<string> GameChangerNames =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Ad Nauseam",
+            "Ancient Tomb",
+            "Aura Shards",
+            "Biorhythm",
+            "Bolas's Citadel",
+            "Braids, Cabal Minion",
+            "Chrome Mox",
+            "Coalition Victory",
+            "Consecrated Sphinx",
+            "Crop Rotation",
+            "Cyclonic Rift",
+            "Demonic Tutor",
+            "Drannith Magistrate",
+            "Enlightened Tutor",
+            "Farewell",
+            "Field of the Dead",
+            "Fierce Guardianship",
+            "Force of Will",
+            "Gamble",
+            "Gaea's Cradle",
+            "Gifts Ungiven",
+            "Glacial Chasm",
+            "Grand Arbiter Augustin IV",
+            "Grim Monolith",
+            "Humility",
+            "Imperial Seal",
+            "Intuition",
+            "Jeska's Will",
+            "Lion's Eye Diamond",
+            "Mana Vault",
+            "Mishra's Workshop",
+            "Mox Diamond",
+            "Mystical Tutor",
+            "Narset, Parter of Veils",
+            "Natural Order",
+            "Necropotence",
+            "Notion Thief",
+            "Opposition Agent",
+            "Orcish Bowmasters",
+            "Panoptic Mirror",
+            "Rhystic Study",
+            "Seedborn Muse",
+            "Serra's Sanctum",
+            "Smothering Tithe",
+            "Survival of the Fittest",
+            "Teferi's Protection",
+            "Tergrid, God of Fright",
+            "Thassa's Oracle",
+            "The One Ring",
+            "The Tabernacle at Pendrell Vale",
+            "Underworld Breach",
+            "Vampiric Tutor",
+            "Worldly Tutor"
+        };
+
+    private static readonly string[] MassLandDenialPatterns =
+    {
+        "destroy all lands",
+        "exile all lands",
+        "each player sacrifices all lands",
+        "each player sacrifices all lands they control",
+        "lands don't untap during",
+        "lands do not untap during",
+        "all lands are destroyed"
+    };
+
     private List<Deck> decks = new();
 
-    private string selectedDeckId = "";
+    private Deck? selectedDeck;
+
+    private List<Card> analyzedCards = new();
 
     private FoxMield.Components.Models.DeckAnalysis? analysis;
 
+    private WinSpeedResult? winSpeed;
+
+    private SpellbookResults spellbookResults = new();
+
+    private string selectedDeckId = "";
+
+    private string errorMessage = "";
+
+    private string spellbookError = "";
+
+    private string bracketDescription = "";
+
+    private List<string> bracketReasons = new();
+
+    private List<string> gameChangerCards = new();
+
+    private List<string> massLandDenialCards = new();
+
+    private List<string> extraTurnCards = new();
+
+    private int twoCardComboCount;
+
+    private int estimatedBracket = 2;
+
     private bool isLoading = true;
+
+    private bool isAnalyzing;
 
     protected override async Task OnInitializedAsync()
     {
@@ -93,19 +893,39 @@ else
             return;
         }
 
-        decks = await DeckService.GetAllDecksAsync(userId);
-
-        isLoading = false;
+        try
+        {
+            decks = await DeckService.GetAllDecksAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Could not load decks: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
     private async Task AnalyzeSelectedDeck()
     {
         analysis = null;
+        winSpeed = null;
+        selectedDeck = null;
+        analyzedCards.Clear();
+        spellbookResults = new();
+        bracketReasons.Clear();
+        gameChangerCards.Clear();
+        massLandDenialCards.Clear();
+        extraTurnCards.Clear();
+        twoCardComboCount = 0;
+        errorMessage = "";
+        spellbookError = "";
 
         if (!Guid.TryParse(selectedDeckId, out Guid deckId))
             return;
 
-        isLoading = true;
+        isAnalyzing = true;
 
         try
         {
@@ -116,32 +936,260 @@ else
                 .FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (string.IsNullOrEmpty(userId))
+            {
+                Navigation.NavigateTo("/login");
                 return;
+            }
 
-            Deck? selectedDeck =
+            selectedDeck =
                 await DeckService.GetDeckAsync(deckId, userId);
 
             if (selectedDeck == null)
+            {
+                errorMessage = "Could not find that deck.";
                 return;
+            }
 
             List<string> names = selectedDeck.Cards
+                .Where(card =>
+                    card.Section == "Commander" ||
+                    card.Section == "Main Deck")
                 .Select(card => card.Name)
-                .Distinct()
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            List<Card> cards =
+            analyzedCards =
                 await ScryfallService.GetCardsByNames(names);
 
             analysis = CardAnalysisService.CreateDeckAnalysis(
                 selectedDeck.Id,
                 selectedDeck.Name,
-                cards,
+                analyzedCards,
                 selectedDeck.Cards
             );
+
+            winSpeed = await Task.Run(() =>
+                WinSpeedSimulator.Simulate(
+                    selectedDeck,
+                    analyzedCards,
+                    SimulationCount,
+                    SimulationTurnLimit
+                )
+            );
+
+            try
+            {
+                spellbookResults =
+                    await SpellbookService.FindCombosAsync(selectedDeck);
+            }
+            catch (Exception ex)
+            {
+                spellbookError = ex.Message;
+            }
+
+            DetermineBracket();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Deck analysis failed: {ex.Message}";
         }
         finally
         {
-            isLoading = false;
+            isAnalyzing = false;
         }
+    }
+
+    private double GetWinRate()
+    {
+        if (winSpeed == null || winSpeed.GamesSimulated == 0)
+            return 0;
+
+        return (double)winSpeed.GamesWon /
+               winSpeed.GamesSimulated * 100;
+    }
+
+    private string GetBracketName()
+    {
+        return estimatedBracket switch
+        {
+            1 => "Exhibition",
+            2 => "Core",
+            3 => "Upgraded",
+            4 => "Optimized",
+            5 => "cEDH",
+            _ => "Unknown"
+        };
+    }
+
+    private void DetermineBracket()
+    {
+        bracketReasons.Clear();
+        gameChangerCards.Clear();
+        massLandDenialCards.Clear();
+        extraTurnCards.Clear();
+        twoCardComboCount = 0;
+
+        if (analysis == null || winSpeed == null)
+            return;
+
+        gameChangerCards = analyzedCards
+            .Where(card => GameChangerNames.Contains(card.Name))
+            .Select(card => card.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name)
+            .ToList();
+
+        massLandDenialCards = analyzedCards
+            .Where(card => MassLandDenialPatterns.Any(pattern =>
+                (card.OracleText ?? "").Contains(
+                    pattern,
+                    StringComparison.OrdinalIgnoreCase)))
+            .Select(card => card.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name)
+            .ToList();
+
+        extraTurnCards = analyzedCards
+            .Where(card =>
+                (card.OracleText ?? "").Contains(
+                    "take an extra turn",
+                    StringComparison.OrdinalIgnoreCase))
+            .Select(card => card.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name)
+            .ToList();
+
+        twoCardComboCount = spellbookResults.Included
+            .Count(combo => combo.UniqueCardCount == 2);
+
+        double medianWinTurn = winSpeed.MedianWinTurn ?? SimulationTurnLimit;
+
+        int earliestWinTurn =
+            winSpeed.EarliestWinTurn ?? SimulationTurnLimit;
+
+        int gameChangerCount = gameChangerCards.Count;
+
+        bool hasMassLandDenial = massLandDenialCards.Count > 0;
+
+        bool hasTwoCardCombos = twoCardComboCount > 0;
+
+        if (gameChangerCount > 3)
+        {
+            estimatedBracket = 4;
+            bracketReasons.Add(
+                $"The deck contains {gameChangerCount} Game Changers, " +
+                "which exceeds the Bracket 3 limit of three."
+            );
+        }
+        else if (hasMassLandDenial)
+        {
+            estimatedBracket = 4;
+            bracketReasons.Add(
+                "The deck contains detected mass land denial, " +
+                "which is not expected in Brackets 1 through 3."
+            );
+        }
+        else if (hasTwoCardCombos && earliestWinTurn < 6)
+        {
+            estimatedBracket = 4;
+            bracketReasons.Add(
+                "The deck contains two-card combos and recorded a " +
+                "simulated win before turn six."
+            );
+        }
+        else if (gameChangerCount > 0 || hasTwoCardCombos || medianWinTurn < 8)
+        {
+            estimatedBracket = 3;
+
+            if (gameChangerCount > 0)
+            {
+                bracketReasons.Add(
+                    $"The deck contains {gameChangerCount} Game Changer(s). " +
+                    "Bracket 3 allows up to three."
+                );
+            }
+
+            if (hasTwoCardCombos)
+            {
+                bracketReasons.Add(
+                    $"{twoCardComboCount} complete two-card Spellbook combo(s) " +
+                    "were found using cards in the deck. Their actual speed " +
+                    "and whether they qualify as infinite combos need review."
+                );
+            }
+
+            if (medianWinTurn < 8)
+            {
+                bracketReasons.Add(
+                    $"The median simulated win turn is {medianWinTurn:F2}, " +
+                    "which is below the eight-turn expectation for Bracket 2."
+                );
+            }
+        }
+        else
+        {
+            estimatedBracket = 2;
+
+            bracketReasons.Add(
+                "No Game Changers, mass land denial, or complete two-card " +
+                "combos were detected."
+            );
+
+            bracketReasons.Add(
+                $"The median simulated win turn is {medianWinTurn:F2}."
+            );
+        }
+
+        if (winSpeed.GamesWon > 0)
+        {
+            bracketReasons.Add(
+                $"The simulation recorded {winSpeed.GamesWon} wins out of " +
+                $"{winSpeed.GamesSimulated} games ({GetWinRate():F2}%)."
+            );
+
+            bracketReasons.Add(
+                $"The earliest simulated win was turn {earliestWinTurn}, " +
+                $"and the average winning turn was " +
+                $"{winSpeed.AverageWinTurn?.ToString("F2") ?? "N/A"}."
+            );
+        }
+        else
+        {
+            bracketReasons.Add(
+                "No wins were recorded in the simulated games."
+            );
+        }
+
+        if (gameChangerCount > 0 && gameChangerCount <= 3)
+        {
+            bracketReasons.Add(
+                "The Game Changer count is within Bracket 3's limit."
+            );
+        }
+
+        if (extraTurnCards.Count > 0)
+        {
+            bracketReasons.Add(
+                "Extra-turn cards were detected. Whether they are chained " +
+                "requires reviewing how the deck uses them."
+            );
+        }
+
+        bracketDescription = estimatedBracket switch
+        {
+            2 => "The detected deck contents are most consistent with Core. " +
+                 "This estimate assumes the deck's game plan and win conditions " +
+                 "match the slower, less optimized expectations of this bracket.",
+
+            3 => "The detected deck contents are most consistent with Upgraded. " +
+                 "The deck has stronger combo or card-quality indicators, but " +
+                 "the timing and intent of its win conditions still matter.",
+
+            4 => "The deck has one or more detected features that point toward " +
+                 "Optimized. This bracket allows unrestricted Game Changers, " +
+                 "combos, extra turns, and mass land denial.",
+
+            _ => "The deck's estimated bracket could not be determined."
+        };
     }
 }
