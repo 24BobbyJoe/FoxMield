@@ -175,10 +175,14 @@
                             <span>Number of games won on each turn</span>
                         </div>
 
+                        @{
+                            int maxWins = Math.Max(1, winSpeed.WinsByTurn.Values.DefaultIfEmpty(0).Max());
+                        }
+
                         <div class="analysis-turn-chart">
                             @foreach (var turn in winSpeed.WinsByTurn.OrderBy(t => t.Key))
                             {
-                                int maxWins = Math.Max(1, winSpeed.WinsByTurn.Values.Max());
+                                double barHeight = (double)turn.Value / maxWins * 100;
 
                                 <div class="analysis-turn-column">
                                     <div class="analysis-turn-value">
@@ -187,7 +191,7 @@
 
                                     <div class="analysis-turn-bar-area">
                                         <div class="analysis-turn-bar"
-                                             style="height: @((double)turn.Value / maxWins * 100).ToString(" F2", System.Globalization.CultureInfo.InvariantCulture)%">
+                                             style="height: @barHeight.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%">
                                         </div>
                                     </div>
 

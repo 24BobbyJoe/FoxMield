@@ -275,3 +275,113 @@
 .page .language-readable .galactic-preview {
     font-family: 'Galactic', sans-serif;
 }
+
+/* Wins by Turn - Vertical Chart */
+
+.analysis-turn-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 220px;
+    padding: 20px 12px 0;
+    border-bottom: 1px solid var(--fx-border);
+}
+
+.analysis-turn-column {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    height: 200px;
+}
+
+.analysis-turn-value {
+    color: var(--fx-heading);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.analysis-turn-bar-area {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 140px;
+    overflow: hidden;
+    background-color: var(--fx-surface);
+    border-radius: 6px 6px 0 0;
+}
+
+.analysis-turn-bar {
+    width: 100%;
+    min-height: 0;
+    background: linear-gradient( 180deg, var(--fx-accent), color-mix(in srgb, var(--fx-accent) 65%, #15151a) );
+    border-radius: 5px 5px 0 0;
+    transition: height 0.3s ease;
+}
+
+.analysis-turn-column span {
+    color: var(--fx-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.analysis-turn-legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--fx-muted);
+    font-size: 12px;
+}
+
+.analysis-turn-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    gap: 12px;
+    height: 200px;
+    padding: 20px 10px 0;
+}
+
+.analysis-turn-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 1;
+    height: 100%;
+    gap: 8px;
+}
+
+.analysis-turn-bar-area {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 140px;
+}
+
+.analysis-turn-bar {
+    width: 65%;
+    min-height: 2px;
+    background: var(--fx-accent);
+    border-radius: 6px 6px 0 0;
+    transition: height 0.3s ease;
+}
+
+.analysis-turn-value {
+    color: var(--fx-text);
+    font-size: 0.85rem;
+}
+
+.analysis-turn-legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--fx-muted);
+}
